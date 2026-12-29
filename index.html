@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ちょい卓 | ログイン不要の気楽な大会ボード</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* QRコード中央揃え用 */
+    #qrcode img, #qrcode canvas {
+      margin: 0 auto;
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- メインコンテナ -->
+  <div id="app" class="flex-1 w-full max-w-xl mx-auto flex flex-col">
+    <!-- 初期ローディング表示 -->
+    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+      <div class="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+      <p class="text-sm font-semibold text-slate-500">ちょい卓を読み込み中...</p>
+    </div>
+  </div>
+
+  <!-- 共通確認モーダル（alert/confirm代替） -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-fade-in">
+      <div class="p-5">
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-2">確認</h3>
+        <p id="confirm-message" class="text-sm text-slate-600 whitespace-pre-line leading-relaxed"></p>
+      </div>
+      <div id="confirm-actions" class="bg-slate-50 px-5 py-3.5 flex gap-2.5 justify-end border-t border-slate-100">
+        <button id="confirm-cancel" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-white border border-slate-300 active:bg-slate-100">
+          キャンセル
+        </button>
+        <button id="confirm-ok" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-sky-600 active:bg-sky-700 shadow-xs">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-inner" class="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+  </div>
+
+  <!-- 管理メニューモーダル (SCR-06) -->
+  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-[11px] font-bold tracking-wider uppercase text-sky-400 block">WHITEBOARD MENU</span>
+          <h3 class="text-base font-extrabold">大会管理メニュー（全員操作可）</h3>
+        </div>
+        <button id="admin-close-btn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white active:bg-slate-700 text-sm font-bold">
+          閉じる ✕
+        </button>
+      </div>
+      <div id="admin-modal-body" class="p-5 overflow-y-auto space-y-6">
+        <!-- JSで動的描画 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- アプリケーション本体 (Firebase ES Modules) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      get,
+      update,
+      remove,
+      onValue,
+      off,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+
+    // =========================================================================
+    // 1. Firebase 初期化
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyABE0PlicWjDcMkEKFOW7aZic7tU-MKgdA",
+      authDomain: "choitaku-f62d8.firebaseapp.com",
+      databaseURL: "https://choitaku-f62d8-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "choitaku-f62d8",
+      storageBucket: "choitaku-f62d8.firebasestorage.app",
+      messagingSenderId: "1060736295566",
+      appId: "1:1060736295566:web:7258687686eb2437555fdf",
+      measurementId: "G-ET4XTLE99C"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const db = getDatabase(firebaseApp);
+
+    // Analytics は環境差異によるブロック等でアプリ本体が止まらないよう保護
+    try {
+      getAnalytics(firebaseApp);
+    } catch (e) {
+      console.warn("Analytics skipped:", e);
+    }
+
+    // =========================================================================
+    // 2. アプリケーション状態管理
+    // =========================================================================
+    const state = {
+      shopId: null,
+      shopName: null,
+      tournament: null,
+      myPlayerId: null,
+      shopUnsubscribe: null,
+      timerIntervalId: null,
+      // SCR-01用一時保持
+      generatedShopUrl: "",
+      // SCR-02用フォーム保持
+      draftTitle: "",
+      draftFormat: "swiss",
+      draftDuration: 25,
+      // 卓編集モーダル・選択中の卓
+      editingMatchId: null
+    };
+
+    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+    // =========================================================================
+    // 3. ユーティリティ関数
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function generateId(len = 8) {
+      const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+      let res = "";
+      const array = new Uint32Array(len);
+      crypto.getRandomValues(array);
+      for (let i = 0; i < len; i++) {
+        res += chars[array[i] % chars.length];
+      }
+      return res;
+    }
+
+    function getBaseUrl() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function getTodayDefaultTitle() {
+      const d = new Date();
+      return `${d.getMonth() + 1}/${d.getDate()} ジムバトル`;
+    }
+
+    function formatLabel(format) {
+      if (format === "swiss") return "スイスドロー";
+      if (format === "round_robin") return "総当たり";
+      if (format === "tournament") return "トーナメント";
+      return format;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const inner = document.getElementById("toast-inner");
+      inner.textContent = msg;
+      toast.classList.remove("opacity-0");
+      toast.classList.add("opacity-100");
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => {
+        toast.classList.remove("opacity-100");
+        toast.classList.add("opacity-0");
+      }, 2200);
+    }
+
+    // カスタム確認モーダル（confirm/alert 代替）
+    function showConfirm({ title = "確認", message = "", okText = "実行する", okClass = "bg-sky-600 active:bg-sky-700", showCancel = true }) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById("confirm-modal");
+        const titleEl = document.getElementById("confirm-title");
+        const msgEl = document.getElementById("confirm-message");
+        const okBtn = document.getElementById("confirm-ok");
+        const cancelBtn = document.getElementById("confirm-cancel");
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        okBtn.textContent = okText;
+        okBtn.className = `px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-xs ${okClass}`;
+        cancelBtn.style.display = showCancel ? "inline-flex" : "none";
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+
+        const cleanup = (val) => {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(val);
+        };
+
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    // localStorage による迷子復帰（自分のプレイヤーID保存・復元）
+    function saveMyPlayerId(shopId, tournamentId, playerId) {
+      state.myPlayerId = playerId;
+      try {
+        if (!playerId) {
+          localStorage.removeItem(`choitaku_my_id_${shopId}`);
+        } else {
+          localStorage.setItem(
+            `choitaku_my_id_${shopId}`,
+            JSON.stringify({ tournamentId, playerId })
+          );
+        }
+      } catch (e) {
+        console.warn("localStorage write failed:", e);
+      }
+    }
+
+    function restoreMyPlayerId(shopId, tournament) {
+      if (!shopId || !tournament || !tournament.players) {
+        state.myPlayerId = null;
+        return;
+      }
+      try {
+        const raw = localStorage.getItem(`choitaku_my_id_${shopId}`);
+        if (!raw) {
+          state.myPlayerId = null;
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.tournamentId === tournament.id && tournament.players[parsed.playerId]) {
+          state.myPlayerId = parsed.playerId;
+        } else {
+          state.myPlayerId = null;
+        }
+      } catch (e) {
+        state.myPlayerId = null;
+      }
+    }
+
+    // クリップボードコピー（iFrame互換フォールバック付き）
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("URLをコピーしました");
+      } catch (err) {
+        showToast("コピーに失敗しました");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // 4. 競技ロジック（勝ち点・OMW%・順位計算・ペアリング生成）
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // 全ラウンドの対戦結果から各プレイヤーの成績と順位表を算出
+    function calculateStandings(tournament) {
+      if (!tournament || !tournament.players) return [];
+      const players = tournament.players;
+      const rounds = tournament.rounds || {};
+      const stats = {};
+
+      Object.keys(players).forEach((pid) => {
+        stats[pid] = {
+          playerId: pid,
+          name: players[pid].name,
+          dropped: !!players[pid].dropped,
+          hasBye: !!players[pid].hasBye,
+          joinedAt: players[pid].joinedAt || 0,
+          points: 0,
+          wins: 0,
+          losses: 0,
+          doubleLosses: 0,
+          byes: 0,
+          completedGames: 0, // BYE含む完了ラウンド数
+          nonByeGames: 0,    // BYE除外の完了試合数（MW%分母用）
+          nonByePoints: 0,   // BYE除外の勝ち点（MW%分子用）
+          opponents: [],     // BYE除外の対戦相手IDリスト
+          headToHead: {}     // [oppId]: 相手に対する勝ち越し数
+        };
+      });
+
+      Object.keys(rounds)
+        .sort((a, b) => Number(a) - Number(b))
+        .forEach((rNo) => {
+          const matches = (rounds[rNo] && rounds[rNo].matches) || {};
+          Object.values(matches).forEach((m) => {
+            if (!m || !m.result) return;
+            const p1 = m.p1;
+            const p2 = m.p2;
+
+            if (p2 === "BYE" || m.result === "bye") {
+              if (stats[p1]) {
+                stats[p1].points += 3;
+                stats[p1].byes += 1;
+                stats[p1].completedGames += 1;
+              }
+              return;
+            }
+
+            if (stats[p1] && stats[p2]) {
+              stats[p1].opponents.push(p2);
+              stats[p2].opponents.push(p1);
+              stats[p1].completedGames += 1;
+              stats[p2].completedGames += 1;
+              stats[p1].nonByeGames += 1;
+              stats[p2].nonByeGames += 1;
+
+              if (m.result === "p1") {
+                stats[p1].points += 3;
+                stats[p1].wins += 1;
+                stats[p1].nonByePoints += 3;
+                stats[p2].losses += 1;
+                stats[p1].headToHead[p2] = (stats[p1].headToHead[p2] || 0) + 1;
+                stats[p2].headToHead[p1] = (stats[p2].headToHead[p1] || 0) - 1;
+              } else if (m.result === "p2") {
+                stats[p2].points += 3;
+                stats[p2].wins += 1;
+                stats[p2].nonByePoints += 3;
+                stats[p1].losses += 1;
+                stats[p2].headToHead[p1] = (stats[p2].headToHead[p1] || 0) + 1;
+                stats[p1].headToHead[p2] = (stats[p1].headToHead[p2] || 0) - 1;
+              } else if (m.result === "double_loss") {
+                stats[p1].doubleLosses += 1;
+                stats[p2].doubleLosses += 1;
+              }
+            }
+          });
+        });
+
+      // 各プレイヤーの自己勝率 MW%（最低0.33保証・BYE除外）
+      const mwMap = {};
+      Object.values(stats).forEach((s) => {
+        if (s.nonByeGames === 0) {
+          mwMap[s.playerId] = 0.33;
+        } else {
+          const raw = s.nonByePoints / (s.nonByeGames * 3);
+          mwMap[s.playerId] = Math.max(0.33, raw);
+        }
+      });
+
+      // OMW% 算出
+      Object.values(stats).forEach((s) => {
+        if (s.opponents.length === 0) {
+          s.omw = 33.0;
+        } else {
+          const sum = s.opponents.reduce((acc, oppId) => acc + (mwMap[oppId] || 0.33), 0);
+          s.omw = Math.round((sum / s.opponents.length) * 1000) / 10;
+        }
+      });
+
+      const list = Object.values(stats);
+      const isRoundRobin = tournament.format === "round_robin";
+
+      list.sort((a, b) => {
+        // 1. 勝ち点降順
+        if (b.points !== a.points) return b.points - a.points;
+
+        if (isRoundRobin) {
+          // 総当たり：直接対決 → OMW% → 登録順
+          const h2h = a.headToHead[b.playerId] || 0;
+          if (h2h !== 0) return -h2h;
+          if (b.omw !== a.omw) return b.omw - a.omw;
+        } else {
+          // スイスドロー等：OMW% → 直接対決 → 登録順
+          if (b.omw !== a.omw) return b.omw - a.omw;
+          const h2h = a.headToHead[b.playerId] || 0;
+          if (h2h !== 0) return -h2h;
+        }
+        return a.joinedAt - b.joinedAt;
+      });
+
+      return list;
+    }
+
+    // 過去の対戦済みペア集合を取得
+    function getPlayedPairsSet(tournament) {
+      const set = new Set();
+      const rounds = (tournament && tournament.rounds) || {};
+      Object.values(rounds).forEach((r) => {
+        const matches = (r && r.matches) || {};
+        Object.values(matches).forEach((m) => {
+          if (m && m.p1 && m.p2 && m.p2 !== "BYE") {
+            set.add(`${m.p1}|${m.p2}`);
+            set.add(`${m.p2}|${m.p1}`);
+          }
+        });
+      });
+      return set;
+    }
+
+    // スイスドロー用：再戦回避バックトラック探索ペアリング
+    function backtrackSwissPairing(orderedIds, playedSet) {
+      const n = orderedIds.length;
+      if (n === 0) return [];
+      const used = new Array(n).fill(false);
+      const result = [];
+
+      function dfs(pairedCount) {
+        if (pairedCount === n) return true;
+        let first = -1;
+        for (let i = 0; i < n; i++) {
+          if (!used[i]) {
+            first = i;
+            break;
+          }
+        }
+        used[first] = true;
+        for (let j = first + 1; j < n; j++) {
+          if (used[j]) continue;
+          const pairKey = `${orderedIds[first]}|${orderedIds[j]}`;
+          if (!playedSet.has(pairKey)) {
+            used[j] = true;
+            result.push([orderedIds[first], orderedIds[j]]);
+            if (dfs(pairedCount + 2)) return true;
+            result.pop();
+            used[j] = false;
+          }
+        }
+        used[first] = false;
+        return false;
+      }
+
+      if (dfs(0)) return result;
+
+      // 全組み合わせ消化済みの極端なケースのみ上位から順ペアリング許容
+      const fallback = [];
+      for (let i = 0; i < n; i += 2) {
+        fallback.push([orderedIds[i], orderedIds[i + 1]]);
+      }
+      return fallback;
+    }
+
+    // スイスドロー1ラウンド分生成
+    function generateSwissRound(tournament, roundNo) {
+      const players = tournament.players || {};
+      const activeIds = Object.keys(players).filter((pid) => !players[pid].dropped);
+      const updatedPlayers = JSON.parse(JSON.stringify(players));
+      const matches = {};
+      let tableNo = 1;
+
+      if (roundNo === 1) {
+        const shuffled = shuffleArray(activeIds);
+        if (shuffled.length % 2 === 1) {
+          const byePlayerId = shuffled.pop();
+          updatedPlayers[byePlayerId].hasBye = true;
+          matches[`m_${tableNo}`] = {
+            tableNo,
+            p1: byePlayerId,
+            p2: "BYE",
+            result: "bye"
+          };
+          tableNo++;
+        }
+        for (let i = 0; i < shuffled.length; i += 2) {
+          matches[`m_${tableNo}`] = {
+            tableNo,
+            p1: shuffled[i],
+            p2: shuffled[i + 1],
+            result: null
+          };
+          tableNo++;
+        }
+        return { matches, updatedPlayers };
+      }
+
+      // 2回戦以降：勝ち点降順（同点ランダム）
+      const standings = calculateStandings(tournament);
+      const pointsMap = {};
+      standings.forEach((s) => {
+        pointsMap[s.playerId] = s.points;
+      });
+
+      const shuffledActive = shuffleArray(activeIds);
+      shuffledActive.sort((a, b) => (pointsMap[b] || 0) - (pointsMap[a] || 0));
+
+      let pool = [...shuffledActive];
+      if (pool.length % 2 === 1) {
+        // hasBye === false の中で最も勝ち点が低いプレイヤー（配列の後ろ側）を選出
+        let byeIdx = -1;
+        for (let i = pool.length - 1; i >= 0; i--) {
+          if (!updatedPlayers[pool[i]].hasBye) {
+            byeIdx = i;
+            break;
+          }
+        }
+        if (byeIdx === -1) byeIdx = pool.length - 1;
+        const [byePlayerId] = pool.splice(byeIdx, 1);
+        updatedPlayers[byePlayerId].hasBye = true;
+        matches[`m_${tableNo}`] = {
+          tableNo,
+          p1: byePlayerId,
+          p2: "BYE",
+          result: "bye"
+        };
+        tableNo++;
+      }
+
+      const playedSet = getPlayedPairsSet(tournament);
+      const pairs = backtrackSwissPairing(pool, playedSet);
+      pairs.forEach(([p1, p2]) => {
+        matches[`m_${tableNo}`] = {
+          tableNo,
+          p1,
+          p2,
+          result: null
+        };
+        tableNo++;
+      });
+
+      return { matches, updatedPlayers };
+    }
+
+    // 総当たり（サークル法）全ラウンド一括生成
+    function generateAllRoundRobinRounds(playersObj) {
+      const activeIds = shuffleArray(
+        Object.keys(playersObj).filter((pid) => !playersObj[pid].dropped)
+      );
+      const list = [...activeIds];
+      if (list.length % 2 === 1) {
+        list.push("BYE");
+      }
+      const n = list.length;
+      const totalRounds = n - 1;
+      const rounds = {};
+      const updatedPlayers = JSON.parse(JSON.stringify(playersObj));
+
+      const fixed = list[0];
+      let rotating = list.slice(1);
+
+      for (let r = 1; r <= totalRounds; r++) {
+        const current = [fixed, ...rotating];
+        const matches = {};
+        let tableNo = 1;
+
+        for (let i = 0; i < n / 2; i++) {
+          const a = current[i];
+          const b = current[n - 1 - i];
+          if (a === "BYE" || b === "BYE") {
+            const realPlayer = a === "BYE" ? b : a;
+            if (updatedPlayers[realPlayer]) {
+              updatedPlayers[realPlayer].hasBye = true;
+            }
+            matches[`m_${tableNo}`] = {
+              tableNo,
+              p1: realPlayer,
+              p2: "BYE",
+              result: "bye"
+            };
+          } else {
+            matches[`m_${tableNo}`] = {
+              tableNo,
+              p1: a,
+              p2: b,
+              result: null
+            };
+          }
+          tableNo++;
+        }
+
+        rounds[r] = { matches };
+        // 右回転
+        rotating = [rotating[rotating.length - 1], ...rotating.slice(0, -1)];
+      }
+
+      return { rounds, updatedPlayers };
+    }
+
+    // 総当たり進行時：途中ドロップ者の未消化試合を自動不戦勝処理
+    function applyRoundRobinDrops(roundObj, playersObj) {
+      if (!roundObj || !roundObj.matches) return roundObj;
+      const nextRound = JSON.parse(JSON.stringify(roundObj));
+      Object.values(nextRound.matches).forEach((m) => {
+        if (m.result !== null) return;
+        const p1Drop = m.p1 !== "BYE" && playersObj[m.p1]?.dropped;
+        const p2Drop = m.p2 !== "BYE" && playersObj[m.p2]?.dropped;
+        if (p1Drop && p2Drop) {
+          m.result = "double_loss";
+        } else if (p1Drop) {
+          m.result = "p2";
+        } else if (p2Drop) {
+          m.result = "p1";
+        }
+      });
+      return nextRound;
+    }
+
+    // トーナメント1回戦生成（2の累乗シード配置）
+    function generateTournamentRound1(playersObj) {
+      const activeIds = shuffleArray(
+        Object.keys(playersObj).filter((pid) => !playersObj[pid].dropped)
+      );
+      const n = activeIds.length;
+      let s = 2;
+      while (s < n) s *= 2;
+      const byeCount = s - n;
+      const updatedPlayers = JSON.parse(JSON.stringify(playersObj));
+
+      // シード（BYE）をブラケット全体に均等分散配置
+      const slots = new Array(s).fill(null);
+      const byeSlotIndices = new Set();
+      for (let i = 0; i < byeCount; i++) {
+        // 奇数スロット（各ペアの右側）に分散配置して1回戦シードにする
+        const pairIdx = Math.floor((i * (s / 2)) / byeCount);
+        byeSlotIndices.add(pairIdx * 2 + 1);
+      }
+
+      let playerCursor = 0;
+      for (let idx = 0; idx < s; idx++) {
+        if (byeSlotIndices.has(idx)) {
+          slots[idx] = "BYE";
+        } else {
+          slots[idx] = activeIds[playerCursor++];
+        }
+      }
+
+      const matches = {};
+      let tableNo = 1;
+      for (let i = 0; i < s; i += 2) {
+        const p1 = slots[i];
+        const p2 = slots[i + 1];
+        if (p2 === "BYE") {
+          if (updatedPlayers[p1]) updatedPlayers[p1].hasBye = true;
+          matches[`m_${tableNo}`] = {
+            tableNo,
+            p1,
+            p2: "BYE",
+            result: "bye"
+          };
+        } else {
+          matches[`m_${tableNo}`] = {
+            tableNo,
+            p1,
+            p2,
+            result: null
+          };
+        }
+        tableNo++;
+      }
+
+      return { matches, updatedPlayers };
+    }
+
+    // トーナメント次回戦生成（前ラウンドtableNo順に勝者同士をペアリング）
+    function generateTournamentNextRound(tournament, nextRoundNo) {
+      const prevRound = tournament.rounds[nextRoundNo - 1];
+      const prevMatches = Object.values((prevRound && prevRound.matches) || {}).sort(
+        (a, b) => a.tableNo - b.tableNo
+      );
+      const winners = prevMatches.map((m) => {
+        if (m.result === "bye" || m.result === "p1") return m.p1;
+        if (m.result === "p2") return m.p2;
+        return null; // 両敗等で勝者不在の場合
+      });
+
+      const matches = {};
+      let tableNo = 1;
+      for (let i = 0; i < winners.length; i += 2) {
+        const w1 = winners[i];
+        const w2 = winners[i + 1];
+        if (w1 && !w2) {
+          matches[`m_${tableNo}`] = { tableNo, p1: w1, p2: "BYE", result: "bye" };
+        } else if (!w1 && w2) {
+          matches[`m_${tableNo}`] = { tableNo, p1: w2, p2: "BYE", result: "bye" };
+        } else if (w1 && w2) {
+          matches[`m_${tableNo}`] = { tableNo, p1: w1, p2: w2, result: null };
+        }
+        tableNo++;
+      }
+      return matches;
+    }
+
+    // =========================================================================
+    // 5. Firebase 操作アクション（トランザクション・CRUD）
+    // =========================================================================
+    async function createShop(shopName) {
+      const trimmed = shopName.trim();
+      if (trimmed.length < 1 || trimmed.length > 30) {
+        showToast("店舗名は1〜30文字で入力してください");
+        return;
+      }
+      const newShopId = generateId(8);
+      await set(ref(db, `shops/${newShopId}`), {
+        shopName: trimmed
+      });
+
+      const newUrl = `${getBaseUrl()}?shop=${newShopId}`;
+      state.generatedShopUrl = newUrl;
+      render();
+      showToast("店舗専用QRを発行しました！");
+    }
+
+    function navigateToShop(shopId) {
+      const url = `${getBaseUrl()}?shop=${shopId}`;
+      window.history.pushState({}, "", url);
+      bootFromUrl();
+    }
+
+    async function createTournament(title, format, durationMin) {
+      const trimmedTitle = title.trim() || getTodayDefaultTitle();
+      const ok = await showConfirm({
+        title: "大会を作成しますか？",
+        message: `大会名：${trimmedTitle}\n方式：${formatLabel(format)}\n対戦時間：${durationMin > 0 ? durationMin + "分" : "タイマーなし"}`,
+        okText: "作成して受付開始"
+      });
+      if (!ok) return;
+
+      const tId = generateId(10);
+      const durationMs = durationMin > 0 ? durationMin * 60 * 1000 : 0;
+
+      await set(ref(db, `shops/${state.shopId}/tournament`), {
+        id: tId,
+        title: trimmedTitle,
+        format,
+        durationMin,
+        status: "entry",
+        currentRound: 0,
+        updatedAt: Date.now(),
+        timer: {
+          status: "stopped",
+          endTime: null,
+          remainingMs: durationMs
+        },
+        players: {},
+        rounds: {}
+      });
+      showToast("受付を開始しました！");
+    }
+
+    async function registerPlayer(name, isSelf = true) {
+      const trimmed = name.trim();
+      if (trimmed.length < 1 || trimmed.length > 15) {
+        showToast("ニックネームは1〜15文字で入力してください");
+        return false;
+      }
+      const t = state.tournament;
+      if (!t) return false;
+
+      // 同名チェック
+      const existing = Object.values(t.players || {}).find((p) => p.name === trimmed);
+      if (existing) {
+        showToast("同じ名前の参加者がすでにいます");
+        return false;
+      }
+
+      const pid = generateId(8);
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        [`players/${pid}`]: {
+          name: trimmed,
+          dropped: false,
+          hasBye: false,
+          joinedAt: Date.now()
+        },
+        updatedAt: Date.now()
+      });
+
+      if (isSelf) {
+        saveMyPlayerId(state.shopId, t.id, pid);
+        showToast(`「${trimmed}」でエントリーしました！`);
+      } else {
+        showToast(`「${trimmed}」を追加しました`);
+      }
+      return true;
+    }
+
+    async function switchPerspective(playerId) {
+      const t = state.tournament;
+      if (!t || !t.players || !t.players[playerId]) return;
+      if (state.myPlayerId === playerId) return;
+
+      const targetName = t.players[playerId].name;
+      const ok = await showConfirm({
+        title: "表示視点の切り替え",
+        message: `「${targetName}」さんとして画面を表示しますか？\n（自分のスマホで登録した名前と違う場合や、代理操作するときに使います）`,
+        okText: "切り替える"
+      });
+      if (!ok) return;
+
+      saveMyPlayerId(state.shopId, t.id, playerId);
+      render();
+      showToast(`「${targetName}」さん視点に切り替えました`);
+    }
+
+    // 1回戦開始（runTransactionで同時操作ガード）
+    async function startFirstRound() {
+      const t = state.tournament;
+      if (!t) return;
+      const activeCount = Object.values(t.players || {}).filter((p) => !p.dropped).length;
+      if (activeCount < 2) {
+        showToast("2名以上の参加者が必要です");
+        return;
+      }
+
+      const ok = await showConfirm({
+        title: "1回戦を開始しますか？",
+        message: `現在の参加人数（${activeCount}名）で組み合わせを作成し、対戦画面へ進みます。`,
+        okText: "1回戦を開始する",
+        okClass: "bg-amber-500 active:bg-amber-600"
+      });
+      if (!ok) return;
+
+      const tRef = ref(db, `shops/${state.shopId}/tournament`);
+      await runTransaction(tRef, (currentData) => {
+        if (!currentData || currentData.status !== "entry") {
+          return; // すでに誰かが開始済みなら中断
+        }
+        const players = currentData.players || {};
+        const durationMs = currentData.durationMin > 0 ? currentData.durationMin * 60 * 1000 : 0;
+
+        if (currentData.format === "round_robin") {
+          const { rounds, updatedPlayers } = generateAllRoundRobinRounds(players);
+          rounds[1] = applyRoundRobinDrops(rounds[1], updatedPlayers);
+          currentData.rounds = rounds;
+          currentData.players = updatedPlayers;
+        } else if (currentData.format === "tournament") {
+          const { matches, updatedPlayers } = generateTournamentRound1(players);
+          currentData.rounds = { 1: { matches } };
+          currentData.players = updatedPlayers;
+        } else {
+          const { matches, updatedPlayers } = generateSwissRound(currentData, 1);
+          currentData.rounds = { 1: { matches } };
+          currentData.players = updatedPlayers;
+        }
+
+        currentData.status = "playing";
+        currentData.currentRound = 1;
+        currentData.updatedAt = Date.now();
+        currentData.timer = {
+          status: "stopped",
+          endTime: null,
+          remainingMs: durationMs
+        };
+        return currentData;
+      });
+    }
+
+    // 勝敗結果の記録・修正（再タップ解除対応）
+    async function recordMatchResult(roundNo, matchId, newResult) {
+      const t = state.tournament;
+      if (!t || !t.rounds || !t.rounds[roundNo] || !t.rounds[roundNo].matches[matchId]) return;
+      const currentResult = t.rounds[roundNo].matches[matchId].result || null;
+      const finalResult = currentResult === newResult ? null : newResult;
+
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        [`rounds/${roundNo}/matches/${matchId}/result`]: finalResult,
+        updatedAt: Date.now()
+      });
+    }
+
+    // 次の回戦へ進む（runTransactionで同時操作ガード）
+    async function advanceNextRound(force = false) {
+      const t = state.tournament;
+      if (!t || t.status !== "playing") return;
+
+      const nextRoundNo = (t.currentRound || 1) + 1;
+
+      if (t.format === "round_robin") {
+        const totalRounds = Object.keys(t.rounds || {}).length;
+        if (nextRoundNo > totalRounds) {
+          await finishTournament(true);
+          return;
+        }
+      }
+
+      if (t.format === "tournament") {
+        const curMatches = Object.values((t.rounds[t.currentRound] && t.rounds[t.currentRound].matches) || {});
+        if (curMatches.length <= 1) {
+          await finishTournament(true);
+          return;
+        }
+      }
+
+      const ok = await showConfirm({
+        title: force ? `強制的に第${nextRoundNo}回戦へ進みますか？` : `第${nextRoundNo}回戦へ進みますか？`,
+        message: force
+          ? "未入力の卓があっても次の回戦の組み合わせを作成します。"
+          : `第${t.currentRound}回戦の結果を確定し、第${nextRoundNo}回戦の対戦表を作成します。`,
+        okText: `第${nextRoundNo}回戦へ進む`,
+        okClass: "bg-amber-500 active:bg-amber-600"
+      });
+      if (!ok) return;
+
+      const expectedCurrentRound = t.currentRound;
+      const tRef = ref(db, `shops/${state.shopId}/tournament`);
+
+      await runTransaction(tRef, (currentData) => {
+        if (!currentData || currentData.status !== "playing" || currentData.currentRound !== expectedCurrentRound) {
+          return; // すでに別の端末が進行済み
+        }
+        const durationMs = currentData.durationMin > 0 ? currentData.durationMin * 60 * 1000 : 0;
+
+        if (currentData.format === "round_robin") {
+          currentData.rounds[nextRoundNo] = applyRoundRobinDrops(
+            currentData.rounds[nextRoundNo],
+            currentData.players || {}
+          );
+        } else if (currentData.format === "tournament") {
+          const matches = generateTournamentNextRound(currentData, nextRoundNo);
+          currentData.rounds[nextRoundNo] = { matches };
+        } else {
+          const { matches, updatedPlayers } = generateSwissRound(currentData, nextRoundNo);
+          currentData.rounds[nextRoundNo] = { matches };
+          currentData.players = updatedPlayers;
+        }
+
+        currentData.currentRound = nextRoundNo;
+        currentData.updatedAt = Date.now();
+        currentData.timer = {
+          status: "stopped",
+          endTime: null,
+          remainingMs: durationMs
+        };
+        return currentData;
+      });
+    }
+
+    // 大会を終了して最終結果へ
+    async function finishTournament(skipConfirm = false) {
+      if (!skipConfirm) {
+        const ok = await showConfirm({
+          title: "大会を終了しますか？",
+          message: "現在の成績で最終順位を確定し、最終結果画面へ移動します。",
+          okText: "最終結果を確定する",
+          okClass: "bg-slate-900 active:bg-slate-800"
+        });
+        if (!ok) return;
+      }
+
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        status: "finished",
+        "timer/status": "stopped",
+        updatedAt: Date.now()
+      });
+    }
+
+    // 大会初期化（新しい大会を作る）
+    async function resetTournament() {
+      const ok = await showConfirm({
+        title: "新しい大会を作りますか？",
+        message: "現在の大会データ（参加者・対戦結果）はリセットされ、大会作成画面に戻ります。",
+        okText: "リセットして新規作成",
+        okClass: "bg-rose-600 active:bg-rose-700"
+      });
+      if (!ok) return;
+
+      closeAdminModal();
+      saveMyPlayerId(state.shopId, null, null);
+      await remove(ref(db, `shops/${state.shopId}/tournament`));
+      showToast("大会データをリセットしました");
+    }
+
+    // =========================================================================
+    // 6. 同期タイマー制御
+    // =========================================================================
+    function getTimerDisplayInfo(timer, durationMin) {
+      if (!durationMin || durationMin <= 0 || !timer) {
+        return { enabled: false, text: "--:--", isExpired: false, isRunning: false };
+      }
+      let remaining = timer.remainingMs ?? durationMin * 60 * 1000;
+      const isRunning = timer.status === "running" && timer.endTime;
+      if (isRunning) {
+        remaining = Math.max(0, timer.endTime - Date.now());
+      }
+      const totalSec = Math.ceil(remaining / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      const text = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      return {
+        enabled: true,
+        text,
+        remainingMs: remaining,
+        isExpired: remaining <= 0,
+        isRunning
+      };
+    }
+
+    async function toggleTimer() {
+      const t = state.tournament;
+      if (!t || !t.durationMin || t.durationMin <= 0) return;
+      const timer = t.timer || { status: "stopped", remainingMs: t.durationMin * 60 * 1000 };
+
+      if (timer.status === "running" && timer.endTime) {
+        // 一時停止
+        const rem = Math.max(0, timer.endTime - Date.now());
+        await update(ref(db, `shops/${state.shopId}/tournament`), {
+          timer: {
+            status: "paused",
+            endTime: null,
+            remainingMs: rem
+          },
+          updatedAt: Date.now()
+        });
+      } else {
+        // 開始・再開
+        const baseRem =
+          timer.remainingMs && timer.remainingMs > 0
+            ? timer.remainingMs
+            : t.durationMin * 60 * 1000;
+        await update(ref(db, `shops/${state.shopId}/tournament`), {
+          timer: {
+            status: "running",
+            endTime: Date.now() + baseRem,
+            remainingMs: baseRem
+          },
+          updatedAt: Date.now()
+        });
+      }
+    }
+
+    async function resetTimer() {
+      const t = state.tournament;
+      if (!t || !t.durationMin || t.durationMin <= 0) return;
+      const durationMs = t.durationMin * 60 * 1000;
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        timer: {
+          status: "stopped",
+          endTime: null,
+          remainingMs: durationMs
+        },
+        updatedAt: Date.now()
+      });
+      showToast("タイマーを初期時間に戻しました");
+    }
+
+    function startTimerLoop() {
+      if (state.timerIntervalId) clearInterval(state.timerIntervalId);
+      state.timerIntervalId = setInterval(() => {
+        const clockEl = document.getElementById("sync-timer-clock");
+        const badgeEl = document.getElementById("sync-timer-badge");
+        if (!clockEl || !state.tournament) return;
+
+        const info = getTimerDisplayInfo(state.tournament.timer, state.tournament.durationMin);
+        if (!info.enabled) return;
+
+        clockEl.textContent = info.text;
+        if (info.isExpired) {
+          clockEl.classList.add("text-rose-400");
+          clockEl.classList.remove("text-white");
+          if (badgeEl) {
+            badgeEl.textContent = "時間終了";
+            badgeEl.className = "text-[11px] font-extrabold px-2 py-0.5 rounded bg-rose-500 text-white animate-pulse";
+          }
+        } else {
+          clockEl.classList.remove("text-rose-400");
+          clockEl.classList.add("text-white");
+          if (badgeEl) {
+            badgeEl.textContent = info.isRunning ? "進行中" : "停止中";
+            badgeEl.className = info.isRunning
+              ? "text-[11px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300"
+              : "text-[11px] font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300";
+          }
+        }
+      }, 200);
+    }
+
+    // =========================================================================
+    // 7. 管理メニューモーダル (SCR-06)
+    // =========================================================================
+    function openAdminModal() {
+      const modal = document.getElementById("admin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      renderAdminModalBody();
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById("admin-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    document.getElementById("admin-close-btn").onclick = closeAdminModal;
+
+    function renderAdminModalBody() {
+      const body = document.getElementById("admin-modal-body");
+      const t = state.tournament;
+      if (!t) {
+        body.innerHTML = `<p class="text-sm text-slate-500">現在開催中の大会はありません。</p>`;
+        return;
+      }
+
+      const players = t.players || {};
+      const playerList = Object.entries(players).sort(
+        (a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0)
+      );
+
+      body.innerHTML = `
+        <!-- ① 参加者の代理追加 -->
+        <section>
+          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">① 参加者の代理追加（途中参加）</h4>
+          <div class="flex gap-2">
+            <input id="admin-add-player-input" type="text" maxlength="15" placeholder="プレイヤー名（最大15文字）"
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button id="admin-add-player-btn" type="button"
+              class="px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-bold active:bg-sky-700 shrink-0">
+              追加
+            </button>
+          </div>
+        </section>
+
+        <!-- ② 参加者一覧（ドロップ切替・削除） -->
+        <section>
+          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">② 参加者管理（${playerList.length}名）</h4>
+          ${
+            playerList.length === 0
+              ? `<p class="text-xs text-slate-400 py-2">参加者がいません</p>`
+              : `<div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                  ${playerList
+                    .map(
+                      ([pid, p]) => `
+                    <div class="px-3.5 py-2.5 bg-white flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <span class="text-sm font-bold ${p.dropped ? "line-through text-slate-400" : "text-slate-800"} truncate block">
+                          ${escapeHtml(p.name)}
+                        </span>
+                        ${p.dropped ? `<span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">ドロップ済</span>` : ""}
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-action="toggle-drop" data-pid="${pid}"
+                          class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
+                            p.dropped
+                              ? "border-sky-300 text-sky-700 bg-sky-50"
+                              : "border-amber-300 text-amber-800 bg-amber-50"
+                          }">
+                          ${p.dropped ? "復帰" : "ドロップ"}
+                        </button>
+                        <button type="button" data-action="delete-player" data-pid="${pid}"
+                          class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-600 bg-rose-50 active:bg-rose-100">
+                          削除
+                        </button>
+                      </div>
+                    </div>`
+                    )
+                    .join("")}
+                </div>`
+          }
+        </section>
+
+        <!-- ③ タイマー・進行操作 -->
+        <section class="space-y-2.5">
+          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">③ タイマー・進行コントロール</h4>
+          ${
+            t.durationMin > 0 && t.status === "playing"
+              ? `<button id="admin-reset-timer-btn" type="button"
+                  class="w-full py-3 px-4 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-bold active:bg-slate-50 text-left flex items-center justify-between">
+                  <span>タイマーを初期時間（${t.durationMin}分）に戻す</span>
+                  <span class="text-xs text-slate-400">リセット</span>
+                </button>`
+              : ""
+          }
+          ${
+            t.status === "playing"
+              ? `<button id="admin-force-next-btn" type="button"
+                  class="w-full py-3 px-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-sm font-bold active:bg-amber-100 text-left flex items-center justify-between">
+                  <span>強制的に次の回戦へ進む</span>
+                  <span class="text-xs text-amber-700">未入力無視</span>
+                </button>`
+              : ""
+          }
+          ${
+            t.status !== "finished"
+              ? `<button id="admin-force-finish-btn" type="button"
+                  class="w-full py-3 px-4 rounded-xl border border-slate-300 bg-slate-100 text-slate-800 text-sm font-bold active:bg-slate-200 text-left flex items-center justify-between">
+                  <span>大会を強制終了して最終結果へ</span>
+                  <span class="text-xs text-slate-500">終了</span>
+                </button>`
+              : ""
+          }
+          <button id="admin-reset-all-btn" type="button"
+            class="w-full py-3 px-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-sm font-bold active:bg-rose-100 text-left flex items-center justify-between">
+            <span>大会データを初期化（新しい大会を作る）</span>
+            <span class="text-xs text-rose-500">全消去</span>
+          </button>
+        </section>
+      `;
+
+      // イベント紐付け
+      const addInput = document.getElementById("admin-add-player-input");
+      const addBtn = document.getElementById("admin-add-player-btn");
+      if (addBtn && addInput) {
+        addBtn.onclick = async () => {
+          const ok = await registerPlayer(addInput.value, false);
+          if (ok) addInput.value = "";
+        };
+      }
+
+      body.querySelectorAll("[data-action='toggle-drop']").forEach((btn) => {
+        btn.onclick = async () => {
+          const pid = btn.getAttribute("data-pid");
+          const p = state.tournament?.players?.[pid];
+          if (!p) return;
+          await update(ref(db, `shops/${state.shopId}/tournament`), {
+            [`players/${pid}/dropped`]: !p.dropped,
+            updatedAt: Date.now()
+          });
+          showToast(p.dropped ? `${p.name}さんを復帰しました` : `${p.name}さんをドロップにしました`);
+        };
+      });
+
+      body.querySelectorAll("[data-action='delete-player']").forEach((btn) => {
+        btn.onclick = async () => {
+          const pid = btn.getAttribute("data-pid");
+          const p = state.tournament?.players?.[pid];
+          if (!p) return;
+          const ok = await showConfirm({
+            title: "参加者の削除",
+            message: `「${p.name}」さんを参加者リストから削除しますか？`,
+            okText: "削除する",
+            okClass: "bg-rose-600 active:bg-rose-700"
+          });
+          if (!ok) return;
+          await remove(ref(db, `shops/${state.shopId}/tournament/players/${pid}`));
+          if (state.myPlayerId === pid) {
+            saveMyPlayerId(state.shopId, state.tournament.id, null);
+          }
+          showToast(`${p.name}さんを削除しました`);
+        };
+      });
+
+      const resetTimerBtn = document.getElementById("admin-reset-timer-btn");
+      if (resetTimerBtn) {
+        resetTimerBtn.onclick = async () => {
+          closeAdminModal();
+          await resetTimer();
+        };
+      }
+
+      const forceNextBtn = document.getElementById("admin-force-next-btn");
+      if (forceNextBtn) {
+        forceNextBtn.onclick = async () => {
+          closeAdminModal();
+          await advanceNextRound(true);
+        };
+      }
+
+      const forceFinishBtn = document.getElementById("admin-force-finish-btn");
+      if (forceFinishBtn) {
+        forceFinishBtn.onclick = async () => {
+          closeAdminModal();
+          await finishTournament(false);
+        };
+      }
+
+      const resetAllBtn = document.getElementById("admin-reset-all-btn");
+      if (resetAllBtn) {
+        resetAllBtn.onclick = async () => {
+          await resetTournament();
+        };
+      }
+    }
+
+    // =========================================================================
+    // 8. 画面描画（全6画面）
+    // =========================================================================
+    function render() {
+      const app = document.getElementById("app");
+
+      // 管理モーダルが開いていれば中身も最新同期
+      const adminModal = document.getElementById("admin-modal");
+      if (!adminModal.classList.contains("hidden")) {
+        renderAdminModalBody();
+      }
+
+      // SCR-01: 店舗QR発行画面（?shop= なし）
+      if (!state.shopId) {
+        renderScr01ShopQr(app);
+        return;
+      }
+
+      // SCR-02: 大会作成画面（?shop= あり・tournament 未作成）
+      if (!state.tournament) {
+        renderScr02CreateTournament(app);
+        return;
+      }
+
+      // SCR-03: 受付画面
+      if (state.tournament.status === "entry") {
+        renderScr03Entry(app);
+        return;
+      }
+
+      // SCR-04: 対戦中画面
+      if (state.tournament.status === "playing") {
+        renderScr04Playing(app);
+        return;
+      }
+
+      // SCR-05: 最終結果画面
+      if (state.tournament.status === "finished") {
+        renderScr05Finished(app);
+        return;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SCR-01: 店舗QR発行画面
+    // -------------------------------------------------------------------------
+    function renderScr01ShopQr(app) {
+      app.innerHTML = `
+        <header class="bg-slate-900 text-white px-5 py-6 rounded-b-3xl shadow-md">
+          <div class="flex items-center gap-2.5 mb-1">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-sky-500 text-white font-extrabold text-lg">卓</span>
+            <h1 class="text-2xl font-extrabold tracking-tight">ちょい卓</h1>
+          </div>
+          <p class="text-xs text-slate-300 font-medium">ログイン不要の気楽な大会ボード</p>
+        </header>
+
+        <main class="p-5 space-y-5 flex-1">
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+            <div>
+              <span class="text-[11px] font-extrabold text-sky-600 uppercase tracking-wider">STEP 1 / 店舗・グループ専用QR発行</span>
+              <h2 class="text-lg font-extrabold text-slate-900 mt-0.5">専用QRコードを発行する</h2>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                お店やサークルの名前を入れるだけで、専用の大会URLとQRコードを発行します。一度印刷して卓に置いておけば、次回以降も同じQRからすぐ大会を始められます。
+              </p>
+            </div>
+
+            <div>
+              <label for="shop-name-input" class="block text-xs font-bold text-slate-700 mb-1.5">店舗名・グループ名（1〜30文字）</label>
+              <input id="shop-name-input" type="text" maxlength="30" placeholder="例：カードショップ観音寺 / 身内ポケカ会"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+
+            <button id="issue-qr-btn" type="button"
+              class="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-sm font-extrabold shadow-sm active:bg-slate-800 transition">
+              専用QRコードを発行する
+            </button>
+          </div>
+
+          ${
+            state.generatedShopUrl
+              ? `
+            <div class="bg-white rounded-2xl p-5 shadow-sm border-2 border-sky-500 space-y-4 text-center">
+              <div class="inline-block px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-extrabold">
+                発行完了！このQRを保存・印刷してください
+              </div>
+              <div id="qrcode" class="p-3 bg-white inline-block rounded-2xl border border-slate-200"></div>
+              <div class="bg-slate-100 rounded-xl p-3 text-left">
+                <p class="text-[10px] font-bold text-slate-500 mb-1">専用URL（ブックマーク推奨）</p>
+                <p class="text-xs font-mono text-slate-800 break-all select-all">${escapeHtml(state.generatedShopUrl)}</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="copy-shop-url-btn" type="button"
+                  class="py-3 px-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-extrabold active:bg-slate-100">
+                  URLをコピー
+                </button>
+                <button id="open-shop-btn" type="button"
+                  class="py-3 px-3 rounded-xl bg-sky-600 text-white text-xs font-extrabold active:bg-sky-700 shadow-xs">
+                  大会画面を開く →
+                </button>
+              </div>
+            </div>
+          `
+              : ""
+          }
+        </main>
+      `;
+
+      document.getElementById("issue-qr-btn").onclick = async () => {
+        const val = document.getElementById("shop-name-input").value;
+        await createShop(val);
+      };
+
+      if (state.generatedShopUrl) {
+        const qrContainer = document.getElementById("qrcode");
+        qrContainer.innerHTML = "";
+        new QRCode(qrContainer, {
+          text: state.generatedShopUrl,
+          width: 180,
+          height: 180,
+          colorDark: "#0f172a",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
+        document.getElementById("copy-shop-url-btn").onclick = () => {
+          copyTextToClipboard(state.generatedShopUrl);
+        };
+        document.getElementById("open-shop-btn").onclick = () => {
+          const u = new URL(state.generatedShopUrl);
+          const sid = u.searchParams.get("shop");
+          if (sid) navigateToShop(sid);
+        };
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SCR-02: 大会作成画面
+    // -------------------------------------------------------------------------
+    function renderScr02CreateTournament(app) {
+      if (!state.draftTitle) state.draftTitle = getTodayDefaultTitle();
+
+      const formats = [
+        { id: "swiss", name: "スイスドロー", desc: "勝敗が近い人同士で対戦（ジムバトル標準）" },
+        { id: "round_robin", name: "総当たり", desc: "全員と1回ずつ対戦（少人数向け）" },
+        { id: "tournament", name: "トーナメント", desc: "負けたら終わりの勝ち抜き戦" }
+      ];
+      const durations = [
+        { min: 25, label: "25分" },
+        { min: 30, label: "30分" },
+        { min: 0, label: "タイマーなし" }
+      ];
+
+      app.innerHTML = `
+        <header class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shadow-sm">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-sky-500 text-white">ちょい卓</span>
+              <span class="text-xs text-slate-300 font-bold truncate max-w-[200px]">${escapeHtml(state.shopName || "店舗ボード")}</span>
+            </div>
+            <h1 class="text-lg font-extrabold mt-1">新しい大会を作成</h1>
+          </div>
+          <a href="${escapeHtml(getBaseUrl())}" class="text-[11px] font-bold text-slate-400 hover:text-white underline">
+            QR新規発行
+          </a>
+        </header>
+
+        <main class="p-5 space-y-5 flex-1">
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-5">
+            <!-- 大会名 -->
+            <div>
+              <label for="tournament-title-input" class="block text-xs font-extrabold text-slate-700 mb-1.5">大会名</label>
+              <input id="tournament-title-input" type="text" maxlength="40" value="${escapeHtml(state.draftTitle)}"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+
+            <!-- 大会方式 -->
+            <div>
+              <span class="block text-xs font-extrabold text-slate-700 mb-2">大会方式</span>
+              <div class="space-y-2">
+                ${formats
+                  .map((f) => {
+                    const selected = state.draftFormat === f.id;
+                    return `
+                    <button type="button" data-select-format="${f.id}"
+                      class="w-full text-left p-3.5 rounded-xl border-2 transition flex items-center justify-between ${
+                        selected
+                          ? "border-sky-600 bg-sky-50/70"
+                          : "border-slate-200 bg-white active:bg-slate-50"
+                      }">
+                      <div>
+                        <div class="text-sm font-extrabold ${selected ? "text-sky-900" : "text-slate-800"}">${f.name}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">${f.desc}</div>
+                      </div>
+                      <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        selected ? "border-sky-600 bg-sky-600" : "border-slate-300"
+                      }">
+                        ${selected ? `<div class="w-2 h-2 rounded-full bg-white"></div>` : ""}
+                      </div>
+                    </button>`;
+                  })
+                  .join("")}
+              </div>
+            </div>
+
+            <!-- 対戦時間 -->
+            <div>
+              <span class="block text-xs font-extrabold text-slate-700 mb-2">1試合の制限時間</span>
+              <div class="grid grid-cols-3 gap-2">
+                ${durations
+                  .map((d) => {
+                    const selected = state.draftDuration === d.min;
+                    return `
+                    <button type="button" data-select-duration="${d.min}"
+                      class="py-3 px-2 rounded-xl border-2 text-xs font-extrabold transition ${
+                        selected
+                          ? "border-sky-600 bg-sky-600 text-white shadow-xs"
+                          : "border-slate-200 bg-white text-slate-700 active:bg-slate-50"
+                      }">
+                      ${d.label}
+                    </button>`;
+                  })
+                  .join("")}
+              </div>
+            </div>
+
+            <button id="create-tournament-btn" type="button"
+              class="w-full py-4 px-4 rounded-xl bg-amber-500 text-white text-base font-extrabold shadow-sm active:bg-amber-600 transition">
+              大会を作成する（受付開始）
+            </button>
+          </div>
+        </main>
+      `;
+
+      const titleInput = document.getElementById("tournament-title-input");
+      titleInput.oninput = (e) => {
+        state.draftTitle = e.target.value;
+      };
+
+      app.querySelectorAll("[data-select-format]").forEach((btn) => {
+        btn.onclick = () => {
+          state.draftFormat = btn.getAttribute("data-select-format");
+          render();
+        };
+      });
+
+      app.querySelectorAll("[data-select-duration]").forEach((btn) => {
+        btn.onclick = () => {
+          state.draftDuration = Number(btn.getAttribute("data-select-duration"));
+          render();
+        };
+      });
+
+      document.getElementById("create-tournament-btn").onclick = async () => {
+        await createTournament(state.draftTitle, state.draftFormat, state.draftDuration);
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SCR-03: 受付画面
+    // -------------------------------------------------------------------------
+    function renderScr03Entry(app) {
+      const t = state.tournament;
+      const players = t.players || {};
+      const playerList = Object.entries(players).sort(
+        (a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0)
+      );
+      const activeCount = playerList.filter(([, p]) => !p.dropped).length;
+      const myPlayer = state.myPlayerId && players[state.myPlayerId] ? players[state.myPlayerId] : null;
+
+      app.innerHTML = `
+        <header class="bg-slate-900 text-white px-5 py-4 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-sky-500 text-white shrink-0">受付中</span>
+                <span class="text-xs font-bold text-slate-300 truncate">${escapeHtml(state.shopName || "")}</span>
+              </div>
+              <h1 class="text-lg font-extrabold truncate mt-1">${escapeHtml(t.title)}</h1>
+            </div>
+            <button id="open-admin-btn" type="button"
+              class="px-3 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold border border-slate-700 active:bg-slate-700 shrink-0">
+              管理メニュー
+            </button>
+          </div>
+          <div class="mt-2 flex items-center gap-2 text-[11px] text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-slate-800 font-bold">${formatLabel(t.format)}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 font-bold">${t.durationMin > 0 ? t.durationMin + "分" : "タイマーなし"}</span>
+          </div>
+        </header>
+
+        <main class="p-4 space-y-4 flex-1 pb-28">
+          <!-- 参加登録エリア / 登録済みステータス -->
+          ${
+            !myPlayer
+              ? `
+              <div class="bg-white rounded-2xl p-4 shadow-xs border-2 border-sky-500 space-y-3">
+                <div>
+                  <span class="text-xs font-extrabold text-sky-700">あなたのニックネームを入れて参加！</span>
+                  <p class="text-[11px] text-slate-500 mt-0.5">すでにリストに名前がある場合は下の名前をタップしてください</p>
+                </div>
+                <div class="flex gap-2">
+                  <input id="entry-name-input" type="text" maxlength="15" placeholder="ニックネーム（最大15文字）"
+                    class="flex-1 px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <button id="entry-submit-btn" type="button"
+                    class="px-5 py-3 rounded-xl bg-sky-600 text-white text-sm font-extrabold active:bg-sky-700 shrink-0 shadow-xs">
+                    参加する
+                  </button>
+                </div>
+              </div>
+            `
+              : `
+              <div class="bg-sky-50 rounded-2xl p-4 border border-sky-200 flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-bold text-sky-700 block">エントリー完了（あなた）</span>
+                  <span class="text-base font-extrabold text-slate-900">${escapeHtml(myPlayer.name)}</span>
+                </div>
+                <span class="text-[11px] text-slate-500 text-right leading-tight">
+                  他人の名前タップで<br/>視点切替・代理登録可
+                </span>
+              </div>
+            `
+          }
+
+          <!-- 参加者一覧 -->
+          <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-extrabold text-slate-800">現在の参加者一覧</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-extrabold tabular-nums">
+                ${activeCount}名
+              </span>
+            </div>
+
+            ${
+              playerList.length === 0
+                ? `<div class="py-8 text-center text-xs text-slate-400">まだ参加者がいません。最初の1人目を登録しましょう！</div>`
+                : `<div class="grid grid-cols-1 gap-2">
+                    ${playerList
+                      .map(([pid, p], idx) => {
+                        const isMe = pid === state.myPlayerId;
+                        return `
+                        <button type="button" data-switch-pid="${pid}"
+                          class="w-full px-3.5 py-3 rounded-xl border text-left flex items-center justify-between transition ${
+                            isMe
+                              ? "border-sky-500 bg-sky-50/80"
+                              : "border-slate-200 bg-slate-50/50 active:bg-slate-100"
+                          }">
+                          <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                              ${idx + 1}
+                            </span>
+                            <span class="text-sm font-bold text-slate-900 truncate ${p.dropped ? "line-through text-slate-400" : ""}">
+                              ${escapeHtml(p.name)}
+                            </span>
+                          </div>
+                          <div class="shrink-0">
+                            ${
+                              isMe
+                                ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-sky-600 text-white">あなた</span>`
+                                : `<span class="text-[11px] font-bold text-slate-400">タップで切替</span>`
+                            }
+                          </div>
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>`
+            }
+          </div>
+        </main>
+
+        <!-- 下部固定アクションバー -->
+        <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-xs border-t border-slate-200 p-4 z-30">
+          <div class="max-w-xl mx-auto">
+            <button id="start-round1-btn" type="button" ${activeCount < 2 ? "disabled" : ""}
+              class="w-full py-4 px-4 rounded-xl text-base font-extrabold shadow-sm transition ${
+                activeCount >= 2
+                  ? "bg-amber-500 text-white active:bg-amber-600"
+                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
+              }">
+              ${
+                activeCount >= 2
+                  ? `1回戦を開始する（${activeCount}名）`
+                  : "2名以上集まると開始できます"
+              }
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("open-admin-btn").onclick = openAdminModal;
+
+      const entryInput = document.getElementById("entry-name-input");
+      const entryBtn = document.getElementById("entry-submit-btn");
+      if (entryInput && entryBtn) {
+        entryBtn.onclick = () => registerPlayer(entryInput.value, true);
+        entryInput.onkeydown = (e) => {
+          if (e.key === "Enter") registerPlayer(entryInput.value, true);
+        };
+      }
+
+      app.querySelectorAll("[data-switch-pid]").forEach((btn) => {
+        btn.onclick = () => switchPerspective(btn.getAttribute("data-switch-pid"));
+      });
+
+      const startBtn = document.getElementById("start-round1-btn");
+      if (startBtn && activeCount >= 2) {
+        startBtn.onclick = startFirstRound;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SCR-04: 対戦中画面（1画面スクロール完結）
+    // -------------------------------------------------------------------------
+    function renderScr04Playing(app) {
+      const t = state.tournament;
+      const roundNo = t.currentRound || 1;
+      const roundObj = (t.rounds && t.rounds[roundNo]) || { matches: {} };
+      const matches = Object.entries(roundObj.matches || {})
+        .map(([id, m]) => ({ id, ...m }))
+        .sort((a, b) => a.tableNo - b.tableNo);
+
+      const players = t.players || {};
+      const timerInfo = getTimerDisplayInfo(t.timer, t.durationMin);
+      const standings = calculateStandings(t);
+
+      // 自分の現在の卓を探す
+      const myMatch = state.myPlayerId
+        ? matches.find((m) => m.p1 === state.myPlayerId || m.p2 === state.myPlayerId)
+        : null;
+
+      // 全卓結果入力済みか判定
+      const allCompleted = matches.length > 0 && matches.every((m) => m.result !== null && m.result !== undefined);
+
+      // 総当たり・トーナメントの最終ラウンド判定
+      const isFinalRound =
+        (t.format === "round_robin" && roundNo >= Object.keys(t.rounds || {}).length) ||
+        (t.format === "tournament" && matches.length <= 1);
+
+      app.innerHTML = `
+        <!-- 最上部固定バー：同期タイマー -->
+        <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 shadow-md">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-extrabold shrink-0">
+                第${roundNo}回戦
+              </span>
+              ${
+                timerInfo.enabled
+                  ? `
+                  <div class="flex items-center gap-2">
+                    <span id="sync-timer-clock" class="text-2xl font-extrabold tabular-nums tracking-tight ${
+                      timerInfo.isExpired ? "text-rose-400" : "text-white"
+                    }">${timerInfo.text}</span>
+                    <span id="sync-timer-badge" class="text-[11px] font-bold px-2 py-0.5 rounded ${
+                      timerInfo.isExpired
+                        ? "bg-rose-500 text-white"
+                        : timerInfo.isRunning
+                        ? "bg-sky-500/20 text-sky-300"
+                        : "bg-slate-700 text-slate-300"
+                    }">
+                      ${timerInfo.isExpired ? "時間終了" : timerInfo.isRunning ? "進行中" : "停止中"}
+                    </span>
+                  </div>
+                `
+                  : `<span class="text-sm font-extrabold truncate">${escapeHtml(t.title)}</span>`
+              }
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${
+                timerInfo.enabled
+                  ? `<button id="timer-toggle-btn" type="button"
+                      class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                        timerInfo.isRunning
+                          ? "bg-amber-500 text-white active:bg-amber-600"
+                          : "bg-sky-500 text-white active:bg-sky-600"
+                      }">
+                      ${timerInfo.isRunning ? "一時停止" : "開始"}
+                    </button>`
+                  : ""
+              }
+              <button id="open-admin-btn" type="button"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold border border-slate-700 active:bg-slate-700">
+                管理
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main class="p-4 space-y-5 flex-1 pb-12">
+          <!-- 上段：あなたの卓カード -->
+          ${renderMyMatchCard(myMatch, players, roundNo)}
+
+          <!-- 中段：全卓の対戦表 -->
+          <section class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-slate-900">全卓の対戦表（第${roundNo}回戦）</h2>
+              <span class="text-[11px] font-bold text-slate-400">卓タップで結果入力・名前タップで視点切替</span>
+            </div>
+
+            <div class="space-y-2.5">
+              ${matches.map((m) => renderMatchRow(m, players, roundNo)).join("")}
+            </div>
+          </section>
+
+          <!-- 下段：暫定順位表 -->
+          <section class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-slate-900">現在の順位表</h2>
+              <span class="text-[11px] font-bold text-slate-500">${formatLabel(t.format)}</span>
+            </div>
+            ${renderStandingsTable(standings)}
+          </section>
+
+          <!-- 最下部：進行ボタン（全卓入力完了で表示） -->
+          ${
+            allCompleted
+              ? `
+              <section class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-3 shadow-xs">
+                <div class="text-center">
+                  <span class="text-xs font-extrabold text-amber-800">すべての卓の結果が入力されました！</span>
+                </div>
+                ${
+                  !isFinalRound
+                    ? `<button id="next-round-btn" type="button"
+                        class="w-full py-4 px-4 rounded-xl bg-amber-500 text-white text-base font-extrabold shadow-sm active:bg-amber-600 transition">
+                        第${roundNo + 1}回戦へ進む →
+                      </button>`
+                    : ""
+                }
+                <button id="finish-tournament-btn" type="button"
+                  class="w-full py-3.5 px-4 rounded-xl ${
+                    isFinalRound
+                      ? "bg-slate-900 text-white text-base"
+                      : "bg-white border border-slate-300 text-slate-800 text-sm"
+                  } font-extrabold active:opacity-90 transition">
+                  大会を終了して最終結果へ
+                </button>
+              </section>
+            `
+              : `
+              <div class="text-center text-xs text-slate-400 py-2">
+                全卓の結果が入力されると「次の回戦へ進む」ボタンが表示されます
+              </div>
+            `
+          }
+        </main>
+      `;
+
+      // イベント登録
+      const timerBtn = document.getElementById("timer-toggle-btn");
+      if (timerBtn) timerBtn.onclick = toggleTimer;
+
+      document.getElementById("open-admin-btn").onclick = openAdminModal;
+
+      // 自分の卓の3択ボタン
+      app.querySelectorAll("[data-my-result]").forEach((btn) => {
+        btn.onclick = () => {
+          const mid = btn.getAttribute("data-mid");
+          const res = btn.getAttribute("data-my-result");
+          recordMatchResult(roundNo, mid, res);
+        };
+      });
+
+      // 全卓リスト内の結果入力ボタン
+      app.querySelectorAll("[data-match-result]").forEach((btn) => {
+        btn.onclick = () => {
+          const mid = btn.getAttribute("data-mid");
+          const res = btn.getAttribute("data-match-result");
+          recordMatchResult(roundNo, mid, res);
+        };
+      });
+
+      // 全卓リスト内のプレイヤー名タップ（視点切替）
+      app.querySelectorAll("[data-switch-pid]").forEach((btn) => {
+        btn.onclick = () => switchPerspective(btn.getAttribute("data-switch-pid"));
+      });
+
+      const nextRoundBtn = document.getElementById("next-round-btn");
+      if (nextRoundBtn) nextRoundBtn.onclick = () => advanceNextRound(false);
+
+      const finishBtn = document.getElementById("finish-tournament-btn");
+      if (finishBtn) finishBtn.onclick = () => finishTournament(false);
+    }
+
+    function renderMyMatchCard(myMatch, players, roundNo) {
+      if (!state.myPlayerId || !players[state.myPlayerId]) {
+        return `
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs text-sky-900">
+            <span class="font-extrabold">自分の卓を大きく表示できます：</span>
+            下の対戦表から自分の名前をタップすると、ここに専用の結果入力カードが表示されます。
+          </div>
+        `;
+      }
+
+      const me = players[state.myPlayerId];
+      if (!myMatch) {
+        return `
+          <div class="bg-slate-100 border border-slate-200 rounded-2xl p-4">
+            <span class="text-xs font-bold text-slate-500 block">あなたのステータス（${escapeHtml(me.name)}）</span>
+            <p class="text-sm font-extrabold text-slate-800 mt-1">今ラウンドの対戦はありません（ドロップ中または待機）</p>
+          </div>
+        `;
+      }
+
+      if (myMatch.p2 === "BYE" || myMatch.result === "bye") {
+        return `
+          <section class="bg-white border-2 border-sky-500 rounded-2xl p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold text-sky-600">あなたの卓（${escapeHtml(me.name)}）</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">不戦勝（BYE）</span>
+            </div>
+            <p class="text-base font-extrabold text-slate-900 mt-1">今ラウンドは不戦勝（勝ち点 +3）です</p>
+          </section>
+        `;
+      }
+
+      const isP1 = myMatch.p1 === state.myPlayerId;
+      const oppId = isP1 ? myMatch.p2 : myMatch.p1;
+      const oppName = players[oppId] ? players[oppId].name : "不明";
+
+      const winResult = isP1 ? "p1" : "p2";
+      const loseResult = isP1 ? "p2" : "p1";
+      const cur = myMatch.result;
+
+      return `
+        <section class="bg-white border-2 border-sky-500 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-extrabold">
+              第${myMatch.tableNo}番卓
+            </span>
+            <span class="text-xs font-bold text-slate-500">あなた：${escapeHtml(me.name)}</span>
+          </div>
+
+          <div class="text-center py-1">
+            <span class="text-xs font-bold text-slate-400 block">対戦相手</span>
+            <span class="text-xl font-extrabold text-slate-900">${escapeHtml(oppName)} さん</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button type="button" data-mid="${myMatch.id}" data-my-result="${winResult}"
+              class="py-3.5 px-2 rounded-xl text-sm font-extrabold border-2 transition ${
+                cur === winResult
+                  ? "border-sky-600 bg-sky-600 text-white shadow-xs"
+                  : "border-slate-200 bg-slate-50 text-slate-800 active:bg-slate-100"
+              }">
+              勝ち
+            </button>
+            <button type="button" data-mid="${myMatch.id}" data-my-result="${loseResult}"
+              class="py-3.5 px-2 rounded-xl text-sm font-extrabold border-2 transition ${
+                cur === loseResult
+                  ? "border-rose-600 bg-rose-600 text-white shadow-xs"
+                  : "border-slate-200 bg-slate-50 text-slate-800 active:bg-slate-100"
+              }">
+              負け
+            </button>
+            <button type="button" data-mid="${myMatch.id}" data-my-result="double_loss"
+              class="py-3.5 px-2 rounded-xl text-sm font-extrabold border-2 transition ${
+                cur === "double_loss"
+                  ? "border-slate-800 bg-slate-800 text-white shadow-xs"
+                  : "border-slate-200 bg-slate-50 text-slate-800 active:bg-slate-100"
+              }">
+              両敗
+            </button>
+          </div>
+          <p class="text-[10px] text-center text-slate-400">※選択中のボタンをもう一度押すと未入力に戻せます</p>
+        </section>
+      `;
+    }
+
+    function renderMatchRow(m, players, roundNo) {
+      const p1Name = players[m.p1] ? players[m.p1].name : "不明";
+      if (m.p2 === "BYE" || m.result === "bye") {
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-extrabold text-slate-500 shrink-0">${m.tableNo}番卓</span>
+              <button type="button" data-switch-pid="${m.p1}" class="text-sm font-bold text-slate-800 truncate underline decoration-slate-300">
+                ${escapeHtml(p1Name)}
+              </button>
+            </div>
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 shrink-0">不戦勝</span>
+          </div>
+        `;
+      }
+
+      const p2Name = players[m.p2] ? players[m.p2].name : "不明";
+      const isMyTable = m.p1 === state.myPlayerId || m.p2 === state.myPlayerId;
+
+      return `
+        <div class="p-3 rounded-xl border ${
+          isMyTable ? "border-sky-300 bg-sky-50/40" : "border-slate-200 bg-white"
+        } space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-500">${m.tableNo}番卓</span>
+            <span class="text-[11px] font-bold ${
+              m.result ? "text-emerald-600" : "text-amber-600"
+            }">
+              ${m.result ? "入力済" : "対戦中"}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <button type="button" data-switch-pid="${m.p1}"
+              class="text-left text-sm font-extrabold truncate ${
+                m.result === "p1" ? "text-sky-700" : "text-slate-800"
+              }">
+              ${m.result === "p1" ? "👑 " : ""}${escapeHtml(p1Name)}
+            </button>
+            <span class="text-[11px] font-bold text-slate-400">vs</span>
+            <button type="button" data-switch-pid="${m.p2}"
+              class="text-right text-sm font-extrabold truncate ${
+                m.result === "p2" ? "text-sky-700" : "text-slate-800"
+              }">
+              ${escapeHtml(p2Name)}${m.result === "p2" ? " 👑" : ""}
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 pt-1">
+            <button type="button" data-mid="${m.id}" data-match-result="p1"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition truncate ${
+                m.result === "p1"
+                  ? "border-sky-600 bg-sky-600 text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100"
+              }">
+              ${escapeHtml(p1Name)} 勝
+            </button>
+            <button type="button" data-mid="${m.id}" data-match-result="double_loss"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition ${
+                m.result === "double_loss"
+                  ? "border-slate-800 bg-slate-800 text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100"
+              }">
+              両敗
+            </button>
+            <button type="button" data-mid="${m.id}" data-match-result="p2"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition truncate ${
+                m.result === "p2"
+                  ? "border-sky-600 bg-sky-600 text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100"
+              }">
+              ${escapeHtml(p2Name)} 勝
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStandingsTable(standings) {
+      if (!standings || standings.length === 0) {
+        return `<p class="text-xs text-slate-400">データがありません</p>`;
+      }
+      return `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-extrabold text-slate-500">
+                <th class="py-2 pr-2 w-10">順位</th>
+                <th class="py-2 px-2">名前</th>
+                <th class="py-2 px-2 text-right">勝点</th>
+                <th class="py-2 pl-2 text-right">OMW%</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs">
+              ${standings
+                .map((s, idx) => {
+                  const isMe = s.playerId === state.myPlayerId;
+                  return `
+                  <tr class="${isMe ? "bg-sky-50/80 font-extrabold" : ""}">
+                    <td class="py-2.5 pr-2 font-extrabold tabular-nums text-slate-700">${idx + 1}位</td>
+                    <td class="py-2.5 px-2">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-bold ${s.dropped ? "line-through text-slate-400" : "text-slate-900"}">
+                          ${escapeHtml(s.name)}
+                        </span>
+                        ${s.dropped ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 font-bold">DROP</span>` : ""}
+                      </div>
+                      <div class="text-[10px] text-slate-400 tabular-nums">
+                        ${s.wins + s.byes}勝 ${s.losses}敗${s.doubleLosses > 0 ? ` ${s.doubleLosses}両敗` : ""}
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-2 text-right font-extrabold tabular-nums text-slate-900">${s.points}pt</td>
+                    <td class="py-2.5 pl-2 text-right tabular-nums text-slate-600">${s.omw.toFixed(1)}%</td>
+                  </tr>`;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // SCR-05: 最終結果画面
+    // -------------------------------------------------------------------------
+    function renderScr05Finished(app) {
+      const t = state.tournament;
+      const standings = calculateStandings(t);
+
+      app.innerHTML = `
+        <header class="bg-slate-900 text-white px-5 py-6 rounded-b-3xl shadow-md text-center">
+          <span class="inline-block px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-extrabold mb-2">
+            FINAL RESULTS / 最終結果
+          </span>
+          <h1 class="text-xl font-extrabold">${escapeHtml(t.title)}</h1>
+          <p class="text-xs text-slate-300 mt-1">${escapeHtml(state.shopName || "")} ・ ${formatLabel(t.format)}</p>
+        </header>
+
+        <main class="p-4 space-y-5 flex-1">
+          <!-- 上位表彰カード -->
+          <div class="space-y-2.5">
+            ${standings
+              .map((s, idx) => {
+                const rank = idx + 1;
+                let badgeClass = "bg-slate-200 text-slate-700";
+                let cardClass = "border-slate-200 bg-white";
+                if (rank === 1) {
+                  badgeClass = "bg-amber-400 text-slate-950";
+                  cardClass = "border-amber-400 bg-amber-50/40";
+                } else if (rank === 2) {
+                  badgeClass = "bg-slate-300 text-slate-900";
+                  cardClass = "border-slate-300 bg-slate-50/60";
+                } else if (rank === 3) {
+                  badgeClass = "bg-amber-700 text-white";
+                  cardClass = "border-amber-700/40 bg-white";
+                }
+
+                return `
+                <div class="p-4 rounded-2xl border-2 ${cardClass} flex items-center justify-between gap-3 shadow-2xs">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-9 h-9 rounded-xl ${badgeClass} font-extrabold text-sm flex items-center justify-center shrink-0 tabular-nums">
+                      ${rank}位
+                    </span>
+                    <div class="min-w-0">
+                      <div class="text-base font-extrabold text-slate-900 truncate">
+                        ${escapeHtml(s.name)}
+                        ${s.dropped ? `<span class="text-[10px] ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">DROP</span>` : ""}
+                      </div>
+                      <div class="text-xs text-slate-500 tabular-nums">
+                        ${s.wins + s.byes}勝 ${s.losses}敗${s.doubleLosses > 0 ? ` ${s.doubleLosses}両敗` : ""} ・ OMW ${s.omw.toFixed(1)}%
+                      </div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="text-lg font-extrabold text-slate-900 tabular-nums">${s.points}</span>
+                    <span class="text-xs font-bold text-slate-500">pt</span>
+                  </div>
+                </div>`;
+              })
+              .join("")}
+          </div>
+
+          <div class="pt-2">
+            <button id="finished-new-tournament-btn" type="button"
+              class="w-full py-4 px-4 rounded-xl bg-slate-900 text-white text-sm font-extrabold shadow-sm active:bg-slate-800 transition">
+              新しい大会を作る（データをリセット）
+            </button>
+          </div>
+        </main>
+      `;
+
+      document.getElementById("finished-new-tournament-btn").onclick = resetTournament;
+    }
+
+    // =========================================================================
+    // 9. URL監視・Firebaseリアルタイム購読・起動処理
+    // =========================================================================
+    function bootFromUrl() {
+      if (state.shopUnsubscribe) {
+        state.shopUnsubscribe();
+        state.shopUnsubscribe = null;
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const shopParam = params.get("shop");
+
+      if (!shopParam) {
+        state.shopId = null;
+        state.shopName = null;
+        state.tournament = null;
+        state.myPlayerId = null;
+        render();
+        return;
+      }
+
+      state.shopId = shopParam;
+      const shopRef = ref(db, `shops/${state.shopId}`);
+
+      const unsubscribe = onValue(
+        shopRef,
+        async (snapshot) => {
+          const val = snapshot.val();
+          if (!val) {
+            // 未登録のshopIdで直接アクセスされた場合も店舗名を仮設定して大会作成可能にする
+            state.shopName = "店舗大会ボード";
+            state.tournament = null;
+            state.myPlayerId = null;
+            render();
+            return;
+          }
+
+          state.shopName = val.shopName || "店舗大会ボード";
+          const t = val.tournament || null;
+
+          // 24時間経過データの自動クリーンアップ
+          if (t && t.updatedAt && Date.now() - t.updatedAt > TWENTY_FOUR_HOURS_MS) {
+            await remove(ref(db, `shops/${state.shopId}/tournament`));
+            return;
+          }
+
+          state.tournament = t;
+          restoreMyPlayerId(state.shopId, t);
+          render();
+        },
+        (error) => {
+          console.error("Firebase read error:", error);
+          showToast("通信エラーが発生しました。再読み込みしてください。");
+        }
+      );
+
+      state.shopUnsubscribe = unsubscribe;
+    }
+
+    window.addEventListener("popstate", () => {
+      bootFromUrl();
+    });
+
+    window.addEventListener("load", () => {
+      startTimerLoop();
+      bootFromUrl();
+    });
+  </script>
+</body>
+</html>
