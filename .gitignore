@@ -1,0 +1,16 @@
+# macOS / OS files
+.DS_Store
+Thumbs.db
+
+# Environment & secrets
+.env
+.env.*
+
+# Firebase CLI local cache & logs
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+
+# Logs & temporary files
+*.log
+node_modules/

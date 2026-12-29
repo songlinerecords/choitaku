@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "shops": {
+      ".read": false,
+      ".write": false,
+      "$shopId": {
+        ".read": true,
+        ".write": true,
+        "shopName": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+        },
+        "tournament": {
+          "players": {
+            "$playerId": {
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 15"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
