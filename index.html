@@ -6,6 +6,17 @@
   <title>ちょい卓 | ログイン不要の気楽な大会ボード</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Helvetica Neue"', 'Arial', '"Hiragino Kaku Gothic ProN"', '"Hiragino Sans"', '"BIZ UDPGothic"', 'Meiryo', '"Noto Sans JP"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
   <!-- Google Fonts: Noto Sans JP（Android向けフォールバック） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,46 +24,58 @@
   <!-- QRCode.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Meiryo", "Noto Sans JP", sans-serif;
+    html, body {
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", Meiryo, "Noto Sans JP", sans-serif;
       -webkit-font-smoothing: antialiased;
-      background-color: #f8fafc;
-      color: #0f172a;
+      -moz-osx-font-smoothing: grayscale;
+      background-color: #f5f5f7;
+      color: #1d1d1f;
       -webkit-tap-highlight-color: transparent;
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
+    .apple-card {
+      background-color: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+    .apple-glass {
+      background-color: rgba(255, 255, 255, 0.82);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
     /* QRコード中央揃え用 */
-    #qrcode img, #qrcode canvas {
+    #qrcode img, #qrcode canvas,
+    #admin-qrcode img, #admin-qrcode canvas {
       margin: 0 auto;
       border-radius: 0.75rem;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+<body class="min-h-screen flex flex-col bg-[#f5f5f7] text-[#1d1d1f]">
 
   <!-- メインコンテナ -->
   <div id="app" class="flex-1 w-full max-w-xl mx-auto flex flex-col">
     <!-- 初期ローディング表示 -->
     <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-      <div class="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-      <p class="text-sm font-semibold text-slate-500">ちょい卓を読み込み中...</p>
+      <div class="w-9 h-9 border-[3px] border-[#0071e3] border-t-transparent rounded-full animate-spin mb-4"></div>
+      <p class="text-sm font-medium text-[#6e6e73]">ちょい卓を読み込み中...</p>
     </div>
   </div>
 
   <!-- 共通確認モーダル（alert/confirm代替） -->
-  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-fade-in">
-      <div class="p-5">
-        <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-2">確認</h3>
-        <p id="confirm-message" class="text-sm text-slate-600 whitespace-pre-line leading-relaxed"></p>
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/35 backdrop-blur-sm p-4">
+    <div class="bg-white/95 backdrop-blur-xl w-full max-w-sm rounded-3xl shadow-2xl border border-black/[0.06] overflow-hidden">
+      <div class="p-6 pb-5">
+        <h3 id="confirm-title" class="text-[17px] font-bold tracking-tight text-[#1d1d1f] mb-2">確認</h3>
+        <p id="confirm-message" class="text-sm text-[#6e6e73] whitespace-pre-line leading-relaxed"></p>
       </div>
-      <div id="confirm-actions" class="bg-slate-50 px-5 py-3.5 flex gap-2.5 justify-end border-t border-slate-100">
-        <button id="confirm-cancel" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-white border border-slate-300 active:bg-slate-100">
+      <div id="confirm-actions" class="px-6 pb-5 pt-1 flex gap-2.5 justify-end">
+        <button id="confirm-cancel" type="button" class="min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold text-[#1d1d1f] bg-[#e8e8ed] active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
           キャンセル
         </button>
-        <button id="confirm-ok" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-sky-600 active:bg-sky-700 shadow-xs">
+        <button id="confirm-ok" type="button" class="min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[#0071e3] active:bg-[#005bb5] active:scale-[0.98] transition-all">
           OK
         </button>
       </div>
@@ -60,23 +83,23 @@
   </div>
 
   <!-- トースト通知 -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-    <div id="toast-inner" class="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-inner" class="bg-[#1d1d1f]/90 backdrop-blur-md text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
   </div>
 
   <!-- 管理メニューモーダル (SCR-06) -->
-  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/35 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-[#f5f5f7] w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-black/[0.08] max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 apple-glass border-b border-black/[0.06] flex items-center justify-between shrink-0">
         <div>
-          <span class="text-[11px] font-bold tracking-wider uppercase text-sky-400 block">WHITEBOARD MENU</span>
-          <h3 class="text-base font-extrabold">大会管理メニュー（全員操作可）</h3>
+          <span class="text-xs font-semibold text-[#6e6e73] block">全員操作可能</span>
+          <h3 class="text-[17px] font-bold tracking-tight text-[#1d1d1f]">大会管理メニュー</h3>
         </div>
-        <button id="admin-close-btn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white active:bg-slate-700 text-sm font-bold">
-          閉じる ✕
+        <button id="admin-close-btn" type="button" aria-label="閉じる" class="min-h-[40px] min-w-[40px] px-3.5 rounded-full bg-[#e8e8ed] text-[#1d1d1f] active:bg-[#d2d2d7] active:scale-[0.97] text-sm font-semibold transition-all">
+          閉じる
         </button>
       </div>
-      <div id="admin-modal-body" class="p-5 overflow-y-auto space-y-6">
+      <div id="admin-modal-body" class="p-5 overflow-y-auto space-y-5">
         <!-- JSで動的描画 -->
       </div>
     </div>
@@ -198,7 +221,7 @@
     }
 
     // カスタム確認モーダル（confirm/alert 代替）
-    function showConfirm({ title = "確認", message = "", okText = "実行する", okClass = "bg-sky-600 active:bg-sky-700", showCancel = true }) {
+    function showConfirm({ title = "確認", message = "", okText = "実行する", okClass = "bg-[#0071e3] active:bg-[#005bb5]", showCancel = true }) {
       return new Promise((resolve) => {
         const modal = document.getElementById("confirm-modal");
         const titleEl = document.getElementById("confirm-title");
@@ -209,7 +232,7 @@
         titleEl.textContent = title;
         msgEl.textContent = message;
         okBtn.textContent = okText;
-        okBtn.className = `px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-xs ${okClass}`;
+        okBtn.className = `min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold text-white active:scale-[0.98] transition-all ${okClass}`;
         cancelBtn.style.display = showCancel ? "inline-flex" : "none";
 
         modal.classList.remove("hidden");
@@ -839,7 +862,7 @@
         title: "1回戦を開始しますか？",
         message: `現在の参加人数（${activeCount}名）で組み合わせを作成し、対戦画面へ進みます。`,
         okText: "1回戦を開始する",
-        okClass: "bg-amber-500 active:bg-amber-600"
+        okClass: "bg-[#0071e3] active:bg-[#005bb5]"
       });
       if (!ok) return;
 
@@ -920,7 +943,7 @@
           ? "未入力の卓があっても次の回戦の組み合わせを作成します。"
           : `第${t.currentRound}回戦の結果を確定し、第${nextRoundNo}回戦の対戦表を作成します。`,
         okText: `第${nextRoundNo}回戦へ進む`,
-        okClass: "bg-amber-500 active:bg-amber-600"
+        okClass: "bg-[#0071e3] active:bg-[#005bb5]"
       });
       if (!ok) return;
 
@@ -965,7 +988,7 @@
           title: "大会を終了しますか？",
           message: "現在の成績で最終順位を確定し、最終結果画面へ移動します。",
           okText: "最終結果を確定する",
-          okClass: "bg-slate-900 active:bg-slate-800"
+          okClass: "bg-[#1d1d1f] active:bg-black"
         });
         if (!ok) return;
       }
@@ -983,7 +1006,7 @@
         title: "新しい大会を作りますか？",
         message: "現在の大会データ（参加者・対戦結果）はリセットされ、大会作成画面に戻ります。",
         okText: "リセットして新規作成",
-        okClass: "bg-rose-600 active:bg-rose-700"
+        okClass: "bg-[#ff3b30] active:bg-[#d70015]"
       });
       if (!ok) return;
 
@@ -1078,20 +1101,20 @@
 
         clockEl.textContent = info.text;
         if (info.isExpired) {
-          clockEl.classList.add("text-rose-400");
-          clockEl.classList.remove("text-white");
+          clockEl.classList.add("text-[#ff3b30]");
+          clockEl.classList.remove("text-[#1d1d1f]");
           if (badgeEl) {
             badgeEl.textContent = "時間終了";
-            badgeEl.className = "text-[11px] font-extrabold px-2 py-0.5 rounded bg-rose-500 text-white animate-pulse";
+            badgeEl.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#ff3b30] text-white animate-pulse";
           }
         } else {
-          clockEl.classList.remove("text-rose-400");
-          clockEl.classList.add("text-white");
+          clockEl.classList.remove("text-[#ff3b30]");
+          clockEl.classList.add("text-[#1d1d1f]");
           if (badgeEl) {
             badgeEl.textContent = info.isRunning ? "進行中" : "停止中";
             badgeEl.className = info.isRunning
-              ? "text-[11px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300"
-              : "text-[11px] font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300";
+              ? "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3]"
+              : "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/[0.06] text-[#6e6e73]";
           }
         }
       }, 200);
@@ -1118,8 +1141,11 @@
     function renderAdminModalBody() {
       const body = document.getElementById("admin-modal-body");
       const t = state.tournament;
+      const currentShopUrl = state.shopId ? `${getBaseUrl()}?shop=${state.shopId}` : "";
+      const prevAddInputVal = document.getElementById("admin-add-player-input")?.value || "";
+
       if (!t) {
-        body.innerHTML = `<p class="text-sm text-slate-500">現在開催中の大会はありません。</p>`;
+        body.innerHTML = `<p class="text-sm text-[#6e6e73]">現在開催中の大会はありません。</p>`;
         return;
       }
 
@@ -1129,47 +1155,75 @@
       );
 
       body.innerHTML = `
-        <!-- ① 参加者の代理追加 -->
-        <section>
-          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">① 参加者の代理追加（途中参加）</h4>
+        <!-- ① 今の大会のQRコード・URL -->
+        ${
+          currentShopUrl
+            ? `
+            <section class="apple-card rounded-2xl p-4 space-y-3">
+              <div>
+                <h4 class="text-xs font-semibold text-[#6e6e73]">参加用QRコード・URL</h4>
+                <p class="text-xs text-[#86868b] mt-0.5">参加者のスマホで読み取ると、この大会ボードが開きます</p>
+              </div>
+              <div class="flex flex-col items-center gap-3">
+                <div id="admin-qrcode" class="p-3 bg-white rounded-2xl border border-black/[0.06]"></div>
+                <div class="w-full bg-[#f5f5f7] rounded-xl px-3.5 py-2.5 text-left">
+                  <p class="text-xs font-medium text-[#6e6e73] mb-1">大会用URL</p>
+                  <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(currentShopUrl)}</p>
+                </div>
+                <button id="admin-copy-url-btn" type="button"
+                  class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+                  大会用URLをコピー
+                </button>
+              </div>
+            </section>
+          `
+            : ""
+        }
+
+        <!-- ② 参加者の代理追加 -->
+        <section class="apple-card rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-semibold text-[#6e6e73]">参加者の代理追加（途中参加）</h4>
           <div class="flex gap-2">
             <input id="admin-add-player-input" type="text" maxlength="15" placeholder="プレイヤー名（最大15文字）"
-              class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              class="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#f5f5f7] border border-transparent text-sm text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
             <button id="admin-add-player-btn" type="button"
-              class="px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-bold active:bg-sky-700 shrink-0">
+              class="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] shrink-0 transition-all">
               追加
             </button>
           </div>
         </section>
 
-        <!-- ② 参加者一覧（ドロップ切替・削除） -->
-        <section>
-          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">② 参加者管理（${playerList.length}名）</h4>
+        <!-- ③ 参加者一覧（ドロップ切替・削除） -->
+        <section class="apple-card rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 border-b border-black/[0.06] flex items-center justify-between">
+            <h4 class="text-xs font-semibold text-[#6e6e73]">参加者管理</h4>
+            <span class="text-xs font-semibold text-[#6e6e73] tabular-nums">${playerList.length}名</span>
+          </div>
           ${
             playerList.length === 0
-              ? `<p class="text-xs text-slate-400 py-2">参加者がいません</p>`
-              : `<div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+              ? `<p class="text-xs text-[#86868b] px-4 py-5 text-center">参加者がいません</p>`
+              : `<div class="divide-y divide-black/[0.06]">
                   ${playerList
                     .map(
                       ([pid, p]) => `
-                    <div class="px-3.5 py-2.5 bg-white flex items-center justify-between gap-2">
+                    <div class="px-4 py-3 bg-white flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <span class="text-sm font-bold ${p.dropped ? "line-through text-slate-400" : "text-slate-800"} truncate block">
+                        <span class="text-sm font-semibold ${p.dropped ? "line-through text-[#86868b]" : "text-[#1d1d1f]"} truncate block">
                           ${escapeHtml(p.name)}
                         </span>
-                        ${p.dropped ? `<span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">ドロップ済</span>` : ""}
+                        ${p.dropped ? `<span class="inline-block mt-0.5 text-xs font-medium text-[#ff3b30]">ドロップ済</span>` : ""}
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
+                      <div class="flex items-center gap-2 shrink-0">
                         <button type="button" data-action="toggle-drop" data-pid="${pid}"
-                          class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
+                          class="min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] ${
                             p.dropped
-                              ? "border-sky-300 text-sky-700 bg-sky-50"
-                              : "border-amber-300 text-amber-800 bg-amber-50"
+                              ? "text-[#0071e3] bg-[#0071e3]/10"
+                              : "text-[#b25000] bg-[#ff9f0a]/15"
                           }">
                           ${p.dropped ? "復帰" : "ドロップ"}
                         </button>
                         <button type="button" data-action="delete-player" data-pid="${pid}"
-                          class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 text-rose-600 bg-rose-50 active:bg-rose-100">
+                          class="min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold text-[#ff3b30] bg-[#ff3b30]/10 active:bg-[#ff3b30]/20 active:scale-[0.97] transition-all">
                           削除
                         </button>
                       </div>
@@ -1180,47 +1234,74 @@
           }
         </section>
 
-        <!-- ③ タイマー・進行操作 -->
-        <section class="space-y-2.5">
-          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">③ タイマー・進行コントロール</h4>
-          ${
-            t.durationMin > 0 && t.status === "playing"
-              ? `<button id="admin-reset-timer-btn" type="button"
-                  class="w-full py-3 px-4 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-bold active:bg-slate-50 text-left flex items-center justify-between">
-                  <span>タイマーを初期時間（${t.durationMin}分）に戻す</span>
-                  <span class="text-xs text-slate-400">リセット</span>
-                </button>`
-              : ""
-          }
-          ${
-            t.status === "playing"
-              ? `<button id="admin-force-next-btn" type="button"
-                  class="w-full py-3 px-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-sm font-bold active:bg-amber-100 text-left flex items-center justify-between">
-                  <span>強制的に次の回戦へ進む</span>
-                  <span class="text-xs text-amber-700">未入力無視</span>
-                </button>`
-              : ""
-          }
-          ${
-            t.status !== "finished"
-              ? `<button id="admin-force-finish-btn" type="button"
-                  class="w-full py-3 px-4 rounded-xl border border-slate-300 bg-slate-100 text-slate-800 text-sm font-bold active:bg-slate-200 text-left flex items-center justify-between">
-                  <span>大会を強制終了して最終結果へ</span>
-                  <span class="text-xs text-slate-500">終了</span>
-                </button>`
-              : ""
-          }
-          <button id="admin-reset-all-btn" type="button"
-            class="w-full py-3 px-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-sm font-bold active:bg-rose-100 text-left flex items-center justify-between">
-            <span>大会データを初期化（新しい大会を作る）</span>
-            <span class="text-xs text-rose-500">全消去</span>
-          </button>
+        <!-- ④ タイマー・進行操作 -->
+        <section class="apple-card rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 border-b border-black/[0.06]">
+            <h4 class="text-xs font-semibold text-[#6e6e73]">タイマー・進行コントロール</h4>
+          </div>
+          <div class="divide-y divide-black/[0.06]">
+            ${
+              t.durationMin > 0 && t.status === "playing"
+                ? `<button id="admin-reset-timer-btn" type="button"
+                    class="w-full min-h-[48px] py-3 px-4 bg-white text-[#1d1d1f] text-sm font-medium active:bg-[#f5f5f7] text-left flex items-center justify-between transition">
+                    <span>タイマーを初期時間（${t.durationMin}分）に戻す</span>
+                    <span class="text-xs font-semibold text-[#0071e3]">リセット</span>
+                  </button>`
+                : ""
+            }
+            ${
+              t.status === "playing"
+                ? `<button id="admin-force-next-btn" type="button"
+                    class="w-full min-h-[48px] py-3 px-4 bg-white text-[#1d1d1f] text-sm font-medium active:bg-[#f5f5f7] text-left flex items-center justify-between transition">
+                    <span>強制的に次の回戦へ進む</span>
+                    <span class="text-xs font-semibold text-[#b25000]">未入力無視</span>
+                  </button>`
+                : ""
+            }
+            ${
+              t.status !== "finished"
+                ? `<button id="admin-force-finish-btn" type="button"
+                    class="w-full min-h-[48px] py-3 px-4 bg-white text-[#1d1d1f] text-sm font-medium active:bg-[#f5f5f7] text-left flex items-center justify-between transition">
+                    <span>大会を強制終了して最終結果へ</span>
+                    <span class="text-xs font-semibold text-[#6e6e73]">終了</span>
+                  </button>`
+                : ""
+            }
+            <button id="admin-reset-all-btn" type="button"
+              class="w-full min-h-[48px] py-3 px-4 bg-white text-[#ff3b30] text-sm font-semibold active:bg-[#ff3b30]/5 text-left flex items-center justify-between transition">
+              <span>大会データを初期化（新しい大会を作る）</span>
+              <span class="text-xs font-semibold text-[#ff3b30]/80">全消去</span>
+            </button>
+          </div>
         </section>
       `;
+
+      // QRコード生成・URLコピー紐付け
+      if (currentShopUrl) {
+        const adminQrEl = document.getElementById("admin-qrcode");
+        if (adminQrEl) {
+          adminQrEl.innerHTML = "";
+          new QRCode(adminQrEl, {
+            text: currentShopUrl,
+            width: 160,
+            height: 160,
+            colorDark: "#1d1d1f",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+        const copyBtn = document.getElementById("admin-copy-url-btn");
+        if (copyBtn) {
+          copyBtn.onclick = () => copyTextToClipboard(currentShopUrl);
+        }
+      }
 
       // イベント紐付け
       const addInput = document.getElementById("admin-add-player-input");
       const addBtn = document.getElementById("admin-add-player-btn");
+      if (addInput && prevAddInputVal) {
+        addInput.value = prevAddInputVal;
+      }
       if (addBtn && addInput) {
         addBtn.onclick = async () => {
           const ok = await registerPlayer(addInput.value, false);
@@ -1250,7 +1331,7 @@
             title: "参加者の削除",
             message: `「${p.name}」さんを参加者リストから削除しますか？`,
             okText: "削除する",
-            okClass: "bg-rose-600 active:bg-rose-700"
+            okClass: "bg-[#ff3b30] active:bg-[#d70015]"
           });
           if (!ok) return;
           await remove(ref(db, `shops/${state.shopId}/tournament/players/${pid}`));
@@ -1341,32 +1422,34 @@
     // -------------------------------------------------------------------------
     function renderScr01ShopQr(app) {
       app.innerHTML = `
-        <header class="bg-slate-900 text-white px-5 py-6 rounded-b-3xl shadow-md">
-          <div class="flex items-center gap-2.5 mb-1">
-            <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-sky-500 text-white font-extrabold text-lg">卓</span>
-            <h1 class="text-2xl font-extrabold tracking-tight">ちょい卓</h1>
+        <header class="px-5 pt-8 pb-4">
+          <div class="flex items-center gap-3 mb-2">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-[#0071e3] text-white font-bold text-lg shadow-xs">卓</span>
+            <div>
+              <h1 class="text-2xl font-bold tracking-tight text-[#1d1d1f] leading-tight">ちょい卓</h1>
+              <p class="text-xs text-[#6e6e73] font-medium">ログイン不要の気楽な大会ボード</p>
+            </div>
           </div>
-          <p class="text-xs text-slate-300 font-medium">ログイン不要の気楽な大会ボード</p>
         </header>
 
-        <main class="p-5 space-y-5 flex-1">
-          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+        <main class="px-5 pb-8 space-y-5 flex-1">
+          <div class="apple-card rounded-3xl p-6 space-y-5">
             <div>
-              <span class="text-[11px] font-extrabold text-sky-600 uppercase tracking-wider">STEP 1 / 店舗・グループ専用QR発行</span>
-              <h2 class="text-lg font-extrabold text-slate-900 mt-0.5">専用QRコードを発行する</h2>
-              <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+              <span class="text-xs font-semibold text-[#0071e3]">店舗・グループ専用QR発行</span>
+              <h2 class="text-xl font-bold tracking-tight text-[#1d1d1f] mt-1">専用QRコードを発行する</h2>
+              <p class="text-sm text-[#6e6e73] mt-1.5 leading-relaxed">
                 お店やサークルの名前を入れるだけで、専用の大会URLとQRコードを発行します。一度印刷して卓に置いておけば、次回以降も同じQRからすぐ大会を始められます。
               </p>
             </div>
 
             <div>
-              <label for="shop-name-input" class="block text-xs font-bold text-slate-700 mb-1.5">店舗名・グループ名（1〜30文字）</label>
+              <label for="shop-name-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">店舗名・グループ名（1〜30文字）</label>
               <input id="shop-name-input" type="text" maxlength="30" placeholder="例：カードショップ観音寺 / 身内ポケカ会"
-                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-sm font-medium text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
             </div>
 
             <button id="issue-qr-btn" type="button"
-              class="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-sm font-extrabold shadow-sm active:bg-slate-800 transition">
+              class="w-full min-h-[50px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
               専用QRコードを発行する
             </button>
           </div>
@@ -1374,23 +1457,23 @@
           ${
             state.generatedShopUrl
               ? `
-            <div class="bg-white rounded-2xl p-5 shadow-sm border-2 border-sky-500 space-y-4 text-center">
-              <div class="inline-block px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-extrabold">
-                発行完了！このQRを保存・印刷してください
+            <div class="apple-card rounded-3xl p-6 space-y-4 text-center ring-1 ring-[#0071e3]/20">
+              <div class="inline-block px-3.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold">
+                発行完了・このQRを保存または印刷してください
               </div>
-              <div id="qrcode" class="p-3 bg-white inline-block rounded-2xl border border-slate-200"></div>
-              <div class="bg-slate-100 rounded-xl p-3 text-left">
-                <p class="text-[10px] font-bold text-slate-500 mb-1">専用URL（ブックマーク推奨）</p>
-                <p class="text-xs font-mono text-slate-800 break-all select-all">${escapeHtml(state.generatedShopUrl)}</p>
+              <div id="qrcode" class="p-3 bg-white inline-block rounded-2xl border border-black/[0.06]"></div>
+              <div class="bg-[#f5f5f7] rounded-2xl p-3.5 text-left">
+                <p class="text-xs font-medium text-[#6e6e73] mb-1">専用URL（ブックマーク推奨）</p>
+                <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(state.generatedShopUrl)}</p>
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <button id="copy-shop-url-btn" type="button"
-                  class="py-3 px-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-extrabold active:bg-slate-100">
+                  class="min-h-[44px] py-3 px-3 rounded-2xl bg-[#e8e8ed] text-[#1d1d1f] text-sm font-semibold active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
                   URLをコピー
                 </button>
                 <button id="open-shop-btn" type="button"
-                  class="py-3 px-3 rounded-xl bg-sky-600 text-white text-xs font-extrabold active:bg-sky-700 shadow-xs">
-                  大会画面を開く →
+                  class="min-h-[44px] py-3 px-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+                  大会画面を開く
                 </button>
               </div>
             </div>
@@ -1412,7 +1495,7 @@
           text: state.generatedShopUrl,
           width: 180,
           height: 180,
-          colorDark: "#0f172a",
+          colorDark: "#1d1d1f",
           colorLight: "#ffffff",
           correctLevel: QRCode.CorrectLevel.M
         });
@@ -1446,48 +1529,48 @@
       ];
 
       app.innerHTML = `
-        <header class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shadow-sm">
-          <div>
+        <header class="sticky top-0 z-20 apple-glass border-b border-black/[0.06] px-5 py-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-sky-500 text-white">ちょい卓</span>
-              <span class="text-xs text-slate-300 font-bold truncate max-w-[200px]">${escapeHtml(state.shopName || "店舗ボード")}</span>
+              <span class="text-xs font-semibold text-[#0071e3] shrink-0">ちょい卓</span>
+              <span class="text-xs text-[#6e6e73] font-medium truncate">${escapeHtml(state.shopName || "店舗ボード")}</span>
             </div>
-            <h1 class="text-lg font-extrabold mt-1">新しい大会を作成</h1>
+            <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] mt-0.5">新しい大会を作成</h1>
           </div>
-          <a href="${escapeHtml(getBaseUrl())}" class="text-[11px] font-bold text-slate-400 hover:text-white underline">
+          <a href="${escapeHtml(getBaseUrl())}" class="min-h-[36px] px-3 inline-flex items-center rounded-full bg-[#e8e8ed] text-xs font-semibold text-[#1d1d1f] active:bg-[#d2d2d7] shrink-0 transition">
             QR新規発行
           </a>
         </header>
 
         <main class="p-5 space-y-5 flex-1">
-          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-5">
+          <div class="apple-card rounded-3xl p-6 space-y-6">
             <!-- 大会名 -->
             <div>
-              <label for="tournament-title-input" class="block text-xs font-extrabold text-slate-700 mb-1.5">大会名</label>
+              <label for="tournament-title-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">大会名</label>
               <input id="tournament-title-input" type="text" maxlength="40" value="${escapeHtml(state.draftTitle)}"
-                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-[15px] font-semibold text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
             </div>
 
             <!-- 大会方式 -->
             <div>
-              <span class="block text-xs font-extrabold text-slate-700 mb-2">大会方式</span>
-              <div class="space-y-2">
+              <span class="block text-xs font-semibold text-[#6e6e73] mb-2">大会方式</span>
+              <div class="space-y-2.5">
                 ${formats
                   .map((f) => {
                     const selected = state.draftFormat === f.id;
                     return `
                     <button type="button" data-select-format="${f.id}"
-                      class="w-full text-left p-3.5 rounded-xl border-2 transition flex items-center justify-between ${
+                      class="w-full min-h-[60px] text-left p-4 rounded-2xl border transition-all active:scale-[0.99] flex items-center justify-between gap-3 ${
                         selected
-                          ? "border-sky-600 bg-sky-50/70"
-                          : "border-slate-200 bg-white active:bg-slate-50"
+                          ? "border-[#0071e3] bg-[#0071e3]/[0.06]"
+                          : "border-transparent bg-[#f5f5f7] active:bg-[#e8e8ed]"
                       }">
                       <div>
-                        <div class="text-sm font-extrabold ${selected ? "text-sky-900" : "text-slate-800"}">${f.name}</div>
-                        <div class="text-xs text-slate-500 mt-0.5">${f.desc}</div>
+                        <div class="text-[15px] font-semibold text-[#1d1d1f]">${f.name}</div>
+                        <div class="text-xs text-[#6e6e73] mt-0.5">${f.desc}</div>
                       </div>
                       <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        selected ? "border-sky-600 bg-sky-600" : "border-slate-300"
+                        selected ? "border-[#0071e3] bg-[#0071e3]" : "border-black/20 bg-white"
                       }">
                         ${selected ? `<div class="w-2 h-2 rounded-full bg-white"></div>` : ""}
                       </div>
@@ -1497,19 +1580,19 @@
               </div>
             </div>
 
-            <!-- 対戦時間 -->
+            <!-- 対戦時間（セグメンテッドコントロール風） -->
             <div>
-              <span class="block text-xs font-extrabold text-slate-700 mb-2">1試合の制限時間</span>
-              <div class="grid grid-cols-3 gap-2">
+              <span class="block text-xs font-semibold text-[#6e6e73] mb-2">1試合の制限時間</span>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
                 ${durations
                   .map((d) => {
                     const selected = state.draftDuration === d.min;
                     return `
                     <button type="button" data-select-duration="${d.min}"
-                      class="py-3 px-2 rounded-xl border-2 text-xs font-extrabold transition ${
+                      class="min-h-[42px] py-2.5 px-2 rounded-xl text-xs font-semibold transition-all ${
                         selected
-                          ? "border-sky-600 bg-sky-600 text-white shadow-xs"
-                          : "border-slate-200 bg-white text-slate-700 active:bg-slate-50"
+                          ? "bg-white text-[#1d1d1f] shadow-xs"
+                          : "text-[#6e6e73] active:text-[#1d1d1f]"
                       }">
                       ${d.label}
                     </button>`;
@@ -1519,7 +1602,7 @@
             </div>
 
             <button id="create-tournament-btn" type="button"
-              class="w-full py-4 px-4 rounded-xl bg-amber-500 text-white text-base font-extrabold shadow-sm active:bg-amber-600 transition">
+              class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
               大会を作成する（受付開始）
             </button>
           </div>
@@ -1563,23 +1646,24 @@
       const myPlayer = state.myPlayerId && players[state.myPlayerId] ? players[state.myPlayerId] : null;
 
       app.innerHTML = `
-        <header class="bg-slate-900 text-white px-5 py-4 shadow-sm">
-          <div class="flex items-center justify-between gap-2">
+        <header class="sticky top-0 z-20 apple-glass border-b border-black/[0.06] px-5 py-3.5">
+          <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-sky-500 text-white shrink-0">受付中</span>
-                <span class="text-xs font-bold text-slate-300 truncate">${escapeHtml(state.shopName || "")}</span>
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] shrink-0">受付中</span>
+                <span class="text-xs font-medium text-[#6e6e73] truncate">${escapeHtml(state.shopName || "")}</span>
               </div>
-              <h1 class="text-lg font-extrabold truncate mt-1">${escapeHtml(t.title)}</h1>
+              <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate mt-1">${escapeHtml(t.title)}</h1>
             </div>
             <button id="open-admin-btn" type="button"
-              class="px-3 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold border border-slate-700 active:bg-slate-700 shrink-0">
-              管理メニュー
+              class="min-h-[40px] px-4 py-2 rounded-full bg-[#e8e8ed] text-[#1d1d1f] text-xs font-semibold active:bg-[#d2d2d7] active:scale-[0.97] shrink-0 transition-all">
+              管理
             </button>
           </div>
-          <div class="mt-2 flex items-center gap-2 text-[11px] text-slate-300">
-            <span class="px-2 py-0.5 rounded bg-slate-800 font-bold">${formatLabel(t.format)}</span>
-            <span class="px-2 py-0.5 rounded bg-slate-800 font-bold">${t.durationMin > 0 ? t.durationMin + "分" : "タイマーなし"}</span>
+          <div class="mt-2 flex items-center gap-2 text-xs text-[#6e6e73] font-medium">
+            <span>${formatLabel(t.format)}</span>
+            <span class="text-black/20">•</span>
+            <span>${t.durationMin > 0 ? t.durationMin + "分" : "タイマーなし"}</span>
           </div>
         </header>
 
@@ -1588,70 +1672,70 @@
           ${
             !myPlayer
               ? `
-              <div class="bg-white rounded-2xl p-4 shadow-xs border-2 border-sky-500 space-y-3">
+              <div class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
                 <div>
-                  <span class="text-xs font-extrabold text-sky-700">あなたのニックネームを入れて参加！</span>
-                  <p class="text-[11px] text-slate-500 mt-0.5">すでにリストに名前がある場合は下の名前をタップしてください</p>
+                  <span class="text-sm font-bold text-[#1d1d1f] block">ニックネームを入れて参加</span>
+                  <p class="text-xs text-[#6e6e73] mt-0.5">すでにリストに名前がある場合は下の名前をタップしてください</p>
                 </div>
                 <div class="flex gap-2">
                   <input id="entry-name-input" type="text" maxlength="15" placeholder="ニックネーム（最大15文字）"
-                    class="flex-1 px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                    class="flex-1 min-h-[46px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-sm font-medium text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
                   <button id="entry-submit-btn" type="button"
-                    class="px-5 py-3 rounded-xl bg-sky-600 text-white text-sm font-extrabold active:bg-sky-700 shrink-0 shadow-xs">
+                    class="min-h-[46px] px-5 py-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] shrink-0 transition-all">
                     参加する
                   </button>
                 </div>
               </div>
             `
               : `
-              <div class="bg-sky-50 rounded-2xl p-4 border border-sky-200 flex items-center justify-between gap-2">
-                <div>
-                  <span class="text-[11px] font-bold text-sky-700 block">エントリー完了（あなた）</span>
-                  <span class="text-base font-extrabold text-slate-900">${escapeHtml(myPlayer.name)}</span>
+              <div class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/20 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <span class="text-xs font-semibold text-[#0071e3] block">エントリー完了（あなた）</span>
+                  <span class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate block mt-0.5">${escapeHtml(myPlayer.name)}</span>
                 </div>
-                <span class="text-[11px] text-slate-500 text-right leading-tight">
-                  他人の名前タップで<br/>視点切替・代理登録可
+                <span class="text-xs text-[#6e6e73] text-right leading-snug shrink-0">
+                  名前タップで<br/>視点切替可
                 </span>
               </div>
             `
           }
 
           <!-- 参加者一覧 -->
-          <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-sm font-extrabold text-slate-800">現在の参加者一覧</h2>
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-extrabold tabular-nums">
+          <div class="apple-card rounded-3xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-black/[0.06] flex items-center justify-between">
+              <h2 class="text-sm font-bold text-[#1d1d1f]">参加者一覧</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-semibold tabular-nums">
                 ${activeCount}名
               </span>
             </div>
 
             ${
               playerList.length === 0
-                ? `<div class="py-8 text-center text-xs text-slate-400">まだ参加者がいません。最初の1人目を登録しましょう！</div>`
-                : `<div class="grid grid-cols-1 gap-2">
+                ? `<div class="py-10 px-5 text-center text-xs text-[#86868b]">まだ参加者がいません。最初の1人目を登録しましょう。</div>`
+                : `<div class="divide-y divide-black/[0.06]">
                     ${playerList
                       .map(([pid, p], idx) => {
                         const isMe = pid === state.myPlayerId;
                         return `
                         <button type="button" data-switch-pid="${pid}"
-                          class="w-full px-3.5 py-3 rounded-xl border text-left flex items-center justify-between transition ${
+                          class="w-full min-h-[52px] px-5 py-3 text-left flex items-center justify-between gap-3 transition ${
                             isMe
-                              ? "border-sky-500 bg-sky-50/80"
-                              : "border-slate-200 bg-slate-50/50 active:bg-slate-100"
+                              ? "bg-[#0071e3]/[0.06]"
+                              : "bg-white active:bg-[#f5f5f7]"
                           }">
-                          <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-6 h-6 rounded-full bg-[#f5f5f7] text-[#6e6e73] text-xs font-semibold flex items-center justify-center shrink-0 tabular-nums">
                               ${idx + 1}
                             </span>
-                            <span class="text-sm font-bold text-slate-900 truncate ${p.dropped ? "line-through text-slate-400" : ""}">
+                            <span class="text-[15px] font-semibold truncate ${p.dropped ? "line-through text-[#86868b]" : "text-[#1d1d1f]"}">
                               ${escapeHtml(p.name)}
                             </span>
                           </div>
                           <div class="shrink-0">
                             ${
                               isMe
-                                ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-sky-600 text-white">あなた</span>`
-                                : `<span class="text-[11px] font-bold text-slate-400">タップで切替</span>`
+                                ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#0071e3] text-white">あなた</span>`
+                                : `<span class="text-xs font-medium text-[#86868b]">切替</span>`
                             }
                           </div>
                         </button>`;
@@ -1663,13 +1747,13 @@
         </main>
 
         <!-- 下部固定アクションバー -->
-        <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-xs border-t border-slate-200 p-4 z-30">
+        <div class="fixed bottom-0 inset-x-0 apple-glass border-t border-black/[0.06] p-4 z-30">
           <div class="max-w-xl mx-auto">
             <button id="start-round1-btn" type="button" ${activeCount < 2 ? "disabled" : ""}
-              class="w-full py-4 px-4 rounded-xl text-base font-extrabold shadow-sm transition ${
+              class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl text-[15px] font-semibold transition-all ${
                 activeCount >= 2
-                  ? "bg-amber-500 text-white active:bg-amber-600"
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  ? "bg-[#0071e3] text-white active:bg-[#005bb5] active:scale-[0.98]"
+                  : "bg-[#e8e8ed] text-[#86868b] cursor-not-allowed"
               }">
               ${
                 activeCount >= 2
@@ -1732,49 +1816,49 @@
 
       app.innerHTML = `
         <!-- 最上部固定バー：同期タイマー -->
-        <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 shadow-md">
+        <header class="sticky top-0 z-30 apple-glass border-b border-black/[0.06] px-4 py-3">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-extrabold shrink-0">
+              <span class="px-2.5 py-1 rounded-full bg-[#1d1d1f] text-white text-xs font-semibold shrink-0 tabular-nums">
                 第${roundNo}回戦
               </span>
               ${
                 timerInfo.enabled
                   ? `
                   <div class="flex items-center gap-2">
-                    <span id="sync-timer-clock" class="text-2xl font-extrabold tabular-nums tracking-tight ${
-                      timerInfo.isExpired ? "text-rose-400" : "text-white"
+                    <span id="sync-timer-clock" class="text-2xl font-bold tabular-nums tracking-tight ${
+                      timerInfo.isExpired ? "text-[#ff3b30]" : "text-[#1d1d1f]"
                     }">${timerInfo.text}</span>
-                    <span id="sync-timer-badge" class="text-[11px] font-bold px-2 py-0.5 rounded ${
+                    <span id="sync-timer-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                       timerInfo.isExpired
-                        ? "bg-rose-500 text-white"
+                        ? "bg-[#ff3b30] text-white animate-pulse"
                         : timerInfo.isRunning
-                        ? "bg-sky-500/20 text-sky-300"
-                        : "bg-slate-700 text-slate-300"
+                        ? "bg-[#0071e3]/10 text-[#0071e3]"
+                        : "bg-black/[0.06] text-[#6e6e73]"
                     }">
                       ${timerInfo.isExpired ? "時間終了" : timerInfo.isRunning ? "進行中" : "停止中"}
                     </span>
                   </div>
                 `
-                  : `<span class="text-sm font-extrabold truncate">${escapeHtml(t.title)}</span>`
+                  : `<span class="text-[15px] font-bold tracking-tight text-[#1d1d1f] truncate">${escapeHtml(t.title)}</span>`
               }
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-2 shrink-0">
               ${
                 timerInfo.enabled
                   ? `<button id="timer-toggle-btn" type="button"
-                      class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                      class="min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold active:scale-[0.97] transition-all ${
                         timerInfo.isRunning
-                          ? "bg-amber-500 text-white active:bg-amber-600"
-                          : "bg-sky-500 text-white active:bg-sky-600"
+                          ? "bg-[#ff9f0a]/15 text-[#b25000] active:bg-[#ff9f0a]/25"
+                          : "bg-[#0071e3] text-white active:bg-[#005bb5]"
                       }">
                       ${timerInfo.isRunning ? "一時停止" : "開始"}
                     </button>`
                   : ""
               }
               <button id="open-admin-btn" type="button"
-                class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold border border-slate-700 active:bg-slate-700">
+                class="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#e8e8ed] text-[#1d1d1f] text-xs font-semibold active:bg-[#d2d2d7] active:scale-[0.97] transition-all">
                 管理
               </button>
             </div>
@@ -1786,22 +1870,22 @@
           ${renderMyMatchCard(myMatch, players, roundNo)}
 
           <!-- 中段：全卓の対戦表 -->
-          <section class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-extrabold text-slate-900">全卓の対戦表（第${roundNo}回戦）</h2>
-              <span class="text-[11px] font-bold text-slate-400">卓タップで結果入力・名前タップで視点切替</span>
+          <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">全卓の対戦表</h2>
+              <span class="text-xs text-[#6e6e73]">名前タップで視点切替</span>
             </div>
 
-            <div class="space-y-2.5">
+            <div class="space-y-3">
               ${matches.map((m) => renderMatchRow(m, players, roundNo)).join("")}
             </div>
           </section>
 
           <!-- 下段：暫定順位表 -->
-          <section class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-extrabold text-slate-900">現在の順位表</h2>
-              <span class="text-[11px] font-bold text-slate-500">${formatLabel(t.format)}</span>
+          <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-baseline justify-between gap-2">
+              <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">現在の順位表</h2>
+              <span class="text-xs font-medium text-[#6e6e73]">${formatLabel(t.format)}</span>
             </div>
             ${renderStandingsTable(standings)}
           </section>
@@ -1810,30 +1894,30 @@
           ${
             allCompleted
               ? `
-              <section class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-3 shadow-xs">
+              <section class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
                 <div class="text-center">
-                  <span class="text-xs font-extrabold text-amber-800">すべての卓の結果が入力されました！</span>
+                  <span class="text-xs font-semibold text-[#248a3d]">すべての卓の結果が入力されました</span>
                 </div>
                 ${
                   !isFinalRound
                     ? `<button id="next-round-btn" type="button"
-                        class="w-full py-4 px-4 rounded-xl bg-amber-500 text-white text-base font-extrabold shadow-sm active:bg-amber-600 transition">
-                        第${roundNo + 1}回戦へ進む →
+                        class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+                        第${roundNo + 1}回戦へ進む
                       </button>`
                     : ""
                 }
                 <button id="finish-tournament-btn" type="button"
-                  class="w-full py-3.5 px-4 rounded-xl ${
+                  class="w-full min-h-[48px] py-3 px-5 rounded-2xl ${
                     isFinalRound
-                      ? "bg-slate-900 text-white text-base"
-                      : "bg-white border border-slate-300 text-slate-800 text-sm"
-                  } font-extrabold active:opacity-90 transition">
+                      ? "bg-[#1d1d1f] text-white text-[15px]"
+                      : "bg-[#f5f5f7] text-[#1d1d1f] text-sm active:bg-[#e8e8ed]"
+                  } font-semibold active:scale-[0.98] transition-all">
                   大会を終了して最終結果へ
                 </button>
               </section>
             `
               : `
-              <div class="text-center text-xs text-slate-400 py-2">
+              <div class="text-center text-xs text-[#86868b] py-2">
                 全卓の結果が入力されると「次の回戦へ進む」ボタンが表示されます
               </div>
             `
@@ -1880,8 +1964,8 @@
     function renderMyMatchCard(myMatch, players, roundNo) {
       if (!state.myPlayerId || !players[state.myPlayerId]) {
         return `
-          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs text-sky-900">
-            <span class="font-extrabold">自分の卓を大きく表示できます：</span>
+          <div class="apple-card rounded-3xl p-4 text-xs text-[#6e6e73] leading-relaxed">
+            <span class="font-semibold text-[#1d1d1f]">自分の卓を大きく表示できます：</span>
             下の対戦表から自分の名前をタップすると、ここに専用の結果入力カードが表示されます。
           </div>
         `;
@@ -1890,21 +1974,21 @@
       const me = players[state.myPlayerId];
       if (!myMatch) {
         return `
-          <div class="bg-slate-100 border border-slate-200 rounded-2xl p-4">
-            <span class="text-xs font-bold text-slate-500 block">あなたのステータス（${escapeHtml(me.name)}）</span>
-            <p class="text-sm font-extrabold text-slate-800 mt-1">今ラウンドの対戦はありません（ドロップ中または待機）</p>
+          <div class="apple-card rounded-3xl p-5">
+            <span class="text-xs font-medium text-[#6e6e73] block">あなたのステータス（${escapeHtml(me.name)}）</span>
+            <p class="text-[15px] font-semibold text-[#1d1d1f] mt-1">今ラウンドの対戦はありません（ドロップ中または待機）</p>
           </div>
         `;
       }
 
       if (myMatch.p2 === "BYE" || myMatch.result === "bye") {
         return `
-          <section class="bg-white border-2 border-sky-500 rounded-2xl p-4 shadow-sm">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-extrabold text-sky-600">あなたの卓（${escapeHtml(me.name)}）</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">不戦勝（BYE）</span>
+          <section class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/20">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-[#0071e3]">あなたの卓（${escapeHtml(me.name)}）</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold">不戦勝</span>
             </div>
-            <p class="text-base font-extrabold text-slate-900 mt-1">今ラウンドは不戦勝（勝ち点 +3）です</p>
+            <p class="text-base font-bold text-[#1d1d1f] mt-1">今ラウンドは不戦勝（勝ち点 +3）です</p>
           </section>
         `;
       }
@@ -1918,46 +2002,46 @@
       const cur = myMatch.result;
 
       return `
-        <section class="bg-white border-2 border-sky-500 rounded-2xl p-4 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-extrabold">
+        <section class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/25 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-3 py-1 rounded-full bg-[#0071e3] text-white text-xs font-semibold tabular-nums">
               第${myMatch.tableNo}番卓
             </span>
-            <span class="text-xs font-bold text-slate-500">あなた：${escapeHtml(me.name)}</span>
+            <span class="text-xs font-medium text-[#6e6e73] truncate">あなた：${escapeHtml(me.name)}</span>
           </div>
 
           <div class="text-center py-1">
-            <span class="text-xs font-bold text-slate-400 block">対戦相手</span>
-            <span class="text-xl font-extrabold text-slate-900">${escapeHtml(oppName)} さん</span>
+            <span class="text-xs font-medium text-[#6e6e73] block">対戦相手</span>
+            <span class="text-2xl font-bold tracking-tight text-[#1d1d1f] mt-0.5 block">${escapeHtml(oppName)} さん</span>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-1">
+          <div class="grid grid-cols-3 gap-2.5 pt-1">
             <button type="button" data-mid="${myMatch.id}" data-my-result="${winResult}"
-              class="py-3.5 px-2 rounded-xl text-sm font-extrabold border-2 transition ${
+              class="min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
                 cur === winResult
-                  ? "border-sky-600 bg-sky-600 text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50 text-slate-800 active:bg-slate-100"
+                  ? "bg-[#0071e3] text-white shadow-xs"
+                  : "bg-[#f5f5f7] text-[#1d1d1f] active:bg-[#e8e8ed]"
               }">
               勝ち
             </button>
             <button type="button" data-mid="${myMatch.id}" data-my-result="${loseResult}"
-              class="py-3.5 px-2 rounded-xl text-sm font-extrabold border-2 transition ${
+              class="min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
                 cur === loseResult
-                  ? "border-rose-600 bg-rose-600 text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50 text-slate-800 active:bg-slate-100"
+                  ? "bg-[#ff3b30] text-white shadow-xs"
+                  : "bg-[#f5f5f7] text-[#1d1d1f] active:bg-[#e8e8ed]"
               }">
               負け
             </button>
             <button type="button" data-mid="${myMatch.id}" data-my-result="double_loss"
-              class="py-3.5 px-2 rounded-xl text-sm font-extrabold border-2 transition ${
+              class="min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
                 cur === "double_loss"
-                  ? "border-slate-800 bg-slate-800 text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50 text-slate-800 active:bg-slate-100"
+                  ? "bg-[#1d1d1f] text-white shadow-xs"
+                  : "bg-[#f5f5f7] text-[#1d1d1f] active:bg-[#e8e8ed]"
               }">
               両敗
             </button>
           </div>
-          <p class="text-[10px] text-center text-slate-400">※選択中のボタンをもう一度押すと未入力に戻せます</p>
+          <p class="text-xs text-center text-[#86868b]">選択中をもう一度押すと未入力に戻せます</p>
         </section>
       `;
     }
@@ -1966,14 +2050,14 @@
       const p1Name = players[m.p1] ? players[m.p1].name : "不明";
       if (m.p2 === "BYE" || m.result === "bye") {
         return `
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-xs font-extrabold text-slate-500 shrink-0">${m.tableNo}番卓</span>
-              <button type="button" data-switch-pid="${m.p1}" class="text-sm font-bold text-slate-800 truncate underline decoration-slate-300">
+          <div class="p-3.5 rounded-2xl bg-[#f5f5f7] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-semibold text-[#6e6e73] shrink-0 tabular-nums">${m.tableNo}番卓</span>
+              <button type="button" data-switch-pid="${m.p1}" class="text-sm font-semibold text-[#1d1d1f] truncate">
                 ${escapeHtml(p1Name)}
               </button>
             </div>
-            <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 shrink-0">不戦勝</span>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] shrink-0">不戦勝</span>
           </div>
         `;
       }
@@ -1982,13 +2066,13 @@
       const isMyTable = m.p1 === state.myPlayerId || m.p2 === state.myPlayerId;
 
       return `
-        <div class="p-3 rounded-xl border ${
-          isMyTable ? "border-sky-300 bg-sky-50/40" : "border-slate-200 bg-white"
-        } space-y-2">
+        <div class="p-3.5 rounded-2xl transition ${
+          isMyTable ? "bg-[#0071e3]/[0.05] ring-1 ring-[#0071e3]/20" : "bg-[#f5f5f7]"
+        } space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-500">${m.tableNo}番卓</span>
-            <span class="text-[11px] font-bold ${
-              m.result ? "text-emerald-600" : "text-amber-600"
+            <span class="text-xs font-semibold text-[#6e6e73] tabular-nums">${m.tableNo}番卓</span>
+            <span class="text-xs font-semibold ${
+              m.result ? "text-[#248a3d]" : "text-[#b25000]"
             }">
               ${m.result ? "入力済" : "対戦中"}
             </span>
@@ -1996,42 +2080,42 @@
 
           <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <button type="button" data-switch-pid="${m.p1}"
-              class="text-left text-sm font-extrabold truncate ${
-                m.result === "p1" ? "text-sky-700" : "text-slate-800"
+              class="text-left text-[15px] font-semibold truncate ${
+                m.result === "p1" ? "text-[#0071e3]" : "text-[#1d1d1f]"
               }">
-              ${m.result === "p1" ? "👑 " : ""}${escapeHtml(p1Name)}
+              ${m.result === "p1" ? "● " : ""}${escapeHtml(p1Name)}
             </button>
-            <span class="text-[11px] font-bold text-slate-400">vs</span>
+            <span class="text-xs font-medium text-[#86868b]">vs</span>
             <button type="button" data-switch-pid="${m.p2}"
-              class="text-right text-sm font-extrabold truncate ${
-                m.result === "p2" ? "text-sky-700" : "text-slate-800"
+              class="text-right text-[15px] font-semibold truncate ${
+                m.result === "p2" ? "text-[#0071e3]" : "text-[#1d1d1f]"
               }">
-              ${escapeHtml(p2Name)}${m.result === "p2" ? " 👑" : ""}
+              ${escapeHtml(p2Name)}${m.result === "p2" ? " ●" : ""}
             </button>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5 pt-1">
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
             <button type="button" data-mid="${m.id}" data-match-result="p1"
-              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition truncate ${
+              class="min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
                 m.result === "p1"
-                  ? "border-sky-600 bg-sky-600 text-white"
-                  : "border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100"
+                  ? "bg-[#0071e3] text-white"
+                  : "bg-white text-[#1d1d1f] border border-black/[0.06] active:bg-[#e8e8ed]"
               }">
               ${escapeHtml(p1Name)} 勝
             </button>
             <button type="button" data-mid="${m.id}" data-match-result="double_loss"
-              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition ${
+              class="min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
                 m.result === "double_loss"
-                  ? "border-slate-800 bg-slate-800 text-white"
-                  : "border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100"
+                  ? "bg-[#1d1d1f] text-white"
+                  : "bg-white text-[#1d1d1f] border border-black/[0.06] active:bg-[#e8e8ed]"
               }">
               両敗
             </button>
             <button type="button" data-mid="${m.id}" data-match-result="p2"
-              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition truncate ${
+              class="min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
                 m.result === "p2"
-                  ? "border-sky-600 bg-sky-600 text-white"
-                  : "border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100"
+                  ? "bg-[#0071e3] text-white"
+                  : "bg-white text-[#1d1d1f] border border-black/[0.06] active:bg-[#e8e8ed]"
               }">
               ${escapeHtml(p2Name)} 勝
             </button>
@@ -2042,39 +2126,39 @@
 
     function renderStandingsTable(standings) {
       if (!standings || standings.length === 0) {
-        return `<p class="text-xs text-slate-400">データがありません</p>`;
+        return `<p class="text-xs text-[#86868b]">データがありません</p>`;
       }
       return `
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="border-b border-slate-200 text-[11px] font-extrabold text-slate-500">
-                <th class="py-2 pr-2 w-10">順位</th>
-                <th class="py-2 px-2">名前</th>
-                <th class="py-2 px-2 text-right">勝点</th>
-                <th class="py-2 pl-2 text-right">OMW%</th>
+              <tr class="border-b border-black/[0.08] text-xs font-semibold text-[#6e6e73]">
+                <th class="py-2.5 pr-2 w-12">順位</th>
+                <th class="py-2.5 px-2">名前</th>
+                <th class="py-2.5 px-2 text-right">勝点</th>
+                <th class="py-2.5 pl-2 text-right">OMW%</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 text-xs">
+            <tbody class="divide-y divide-black/[0.06] text-sm">
               ${standings
                 .map((s, idx) => {
                   const isMe = s.playerId === state.myPlayerId;
                   return `
-                  <tr class="${isMe ? "bg-sky-50/80 font-extrabold" : ""}">
-                    <td class="py-2.5 pr-2 font-extrabold tabular-nums text-slate-700">${idx + 1}位</td>
-                    <td class="py-2.5 px-2">
+                  <tr class="${isMe ? "bg-[#0071e3]/[0.06]" : ""}">
+                    <td class="py-3 pr-2 font-bold tabular-nums text-[#1d1d1f]">${idx + 1}位</td>
+                    <td class="py-3 px-2">
                       <div class="flex items-center gap-1.5">
-                        <span class="font-bold ${s.dropped ? "line-through text-slate-400" : "text-slate-900"}">
+                        <span class="font-semibold ${s.dropped ? "line-through text-[#86868b]" : "text-[#1d1d1f]"}">
                           ${escapeHtml(s.name)}
                         </span>
-                        ${s.dropped ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 font-bold">DROP</span>` : ""}
+                        ${s.dropped ? `<span class="text-xs px-1.5 py-0.5 rounded-md bg-[#ff3b30]/10 text-[#ff3b30] font-semibold">DROP</span>` : ""}
                       </div>
-                      <div class="text-[10px] text-slate-400 tabular-nums">
+                      <div class="text-xs text-[#6e6e73] tabular-nums mt-0.5">
                         ${s.wins + s.byes}勝 ${s.losses}敗${s.doubleLosses > 0 ? ` ${s.doubleLosses}両敗` : ""}
                       </div>
                     </td>
-                    <td class="py-2.5 px-2 text-right font-extrabold tabular-nums text-slate-900">${s.points}pt</td>
-                    <td class="py-2.5 pl-2 text-right tabular-nums text-slate-600">${s.omw.toFixed(1)}%</td>
+                    <td class="py-3 px-2 text-right font-bold tabular-nums text-[#1d1d1f]">${s.points}pt</td>
+                    <td class="py-3 pl-2 text-right text-xs font-medium tabular-nums text-[#6e6e73]">${s.omw.toFixed(1)}%</td>
                   </tr>`;
                 })
                 .join("")}
@@ -2092,52 +2176,50 @@
       const standings = calculateStandings(t);
 
       app.innerHTML = `
-        <header class="bg-slate-900 text-white px-5 py-6 rounded-b-3xl shadow-md text-center">
-          <span class="inline-block px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-extrabold mb-2">
-            FINAL RESULTS / 最終結果
+        <header class="px-5 pt-8 pb-4 text-center">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold mb-2.5">
+            最終結果
           </span>
-          <h1 class="text-xl font-extrabold">${escapeHtml(t.title)}</h1>
-          <p class="text-xs text-slate-300 mt-1">${escapeHtml(state.shopName || "")} ・ ${formatLabel(t.format)}</p>
+          <h1 class="text-2xl font-bold tracking-tight text-[#1d1d1f]">${escapeHtml(t.title)}</h1>
+          <p class="text-xs text-[#6e6e73] mt-1 font-medium">${escapeHtml(state.shopName || "")} • ${formatLabel(t.format)}</p>
         </header>
 
-        <main class="p-4 space-y-5 flex-1">
+        <main class="px-4 pb-10 space-y-5 flex-1">
           <!-- 上位表彰カード -->
           <div class="space-y-2.5">
             ${standings
               .map((s, idx) => {
                 const rank = idx + 1;
-                let badgeClass = "bg-slate-200 text-slate-700";
-                let cardClass = "border-slate-200 bg-white";
+                let badgeClass = "bg-[#f5f5f7] text-[#6e6e73]";
+                let ringClass = "";
                 if (rank === 1) {
-                  badgeClass = "bg-amber-400 text-slate-950";
-                  cardClass = "border-amber-400 bg-amber-50/40";
+                  badgeClass = "bg-[#ffd60a] text-[#1d1d1f]";
+                  ringClass = "ring-1 ring-[#ff9f0a]/40";
                 } else if (rank === 2) {
-                  badgeClass = "bg-slate-300 text-slate-900";
-                  cardClass = "border-slate-300 bg-slate-50/60";
+                  badgeClass = "bg-[#d2d2d7] text-[#1d1d1f]";
                 } else if (rank === 3) {
-                  badgeClass = "bg-amber-700 text-white";
-                  cardClass = "border-amber-700/40 bg-white";
+                  badgeClass = "bg-[#e5c199] text-[#1d1d1f]";
                 }
 
                 return `
-                <div class="p-4 rounded-2xl border-2 ${cardClass} flex items-center justify-between gap-3 shadow-2xs">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-9 h-9 rounded-xl ${badgeClass} font-extrabold text-sm flex items-center justify-center shrink-0 tabular-nums">
+                <div class="apple-card rounded-3xl p-4 ${ringClass} flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-10 h-10 rounded-2xl ${badgeClass} font-bold text-sm flex items-center justify-center shrink-0 tabular-nums">
                       ${rank}位
                     </span>
                     <div class="min-w-0">
-                      <div class="text-base font-extrabold text-slate-900 truncate">
+                      <div class="text-base font-bold text-[#1d1d1f] truncate">
                         ${escapeHtml(s.name)}
-                        ${s.dropped ? `<span class="text-[10px] ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">DROP</span>` : ""}
+                        ${s.dropped ? `<span class="text-xs ml-1 px-1.5 py-0.5 rounded-md bg-[#ff3b30]/10 text-[#ff3b30] font-semibold">DROP</span>` : ""}
                       </div>
-                      <div class="text-xs text-slate-500 tabular-nums">
-                        ${s.wins + s.byes}勝 ${s.losses}敗${s.doubleLosses > 0 ? ` ${s.doubleLosses}両敗` : ""} ・ OMW ${s.omw.toFixed(1)}%
+                      <div class="text-xs text-[#6e6e73] tabular-nums mt-0.5">
+                        ${s.wins + s.byes}勝 ${s.losses}敗${s.doubleLosses > 0 ? ` ${s.doubleLosses}両敗` : ""} • OMW ${s.omw.toFixed(1)}%
                       </div>
                     </div>
                   </div>
                   <div class="text-right shrink-0">
-                    <span class="text-lg font-extrabold text-slate-900 tabular-nums">${s.points}</span>
-                    <span class="text-xs font-bold text-slate-500">pt</span>
+                    <span class="text-xl font-bold text-[#1d1d1f] tabular-nums">${s.points}</span>
+                    <span class="text-xs font-medium text-[#6e6e73]">pt</span>
                   </div>
                 </div>`;
               })
@@ -2146,7 +2228,7 @@
 
           <div class="pt-2">
             <button id="finished-new-tournament-btn" type="button"
-              class="w-full py-4 px-4 rounded-xl bg-slate-900 text-white text-sm font-extrabold shadow-sm active:bg-slate-800 transition">
+              class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
               新しい大会を作る（データをリセット）
             </button>
           </div>
