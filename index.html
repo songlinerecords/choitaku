@@ -1,4 +1,21 @@
 <!DOCTYPE html>
+<!--
+===============================================================================
+  ちょい卓（choitaku）- ログイン不要の気楽な大会ボード
+===============================================================================
+  【カスタマイズガイド（改造したい方向けの検索キーワード）】
+  このアプリは HTML/CSS/JS がこの1ファイルに完結しています（ビルド不要）。
+  以下のキーワードをファイル内検索すると、好みの設定へすぐ改造できます。
+
+  1. 【カスタマイズ: テーマ・色】       … 配色の調整・独自カラーテーマの追加
+  2. 【カスタマイズ: フォント】         … OS別フォント指定の変更
+  3. 【カスタマイズ: Firebase接続】     … ご自身の Firebase プロジェクトへ接続先を変更
+  4. 【カスタマイズ: 大会デフォルト設定】… 初期大会名・制限時間・BO1/BO3・先攻決めの初期値
+  5. 【カスタマイズ: 音声アナウンス】   … 残り10/5/3分・終了の通知タイミングや読み上げ文言
+  6. 【カスタマイズ: 勝ち点・競技ルール】… 勝ち点（勝3/負0）・OMW%・ペアリングロジック
+  7. 【カスタマイズ: 画面ごとの見た目】  … 全6画面（SCR-01〜SCR-06）のレイアウト変更
+===============================================================================
+-->
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
@@ -11,8 +28,11 @@
   <meta property="og:description" content="QRを読むだけで始められるTCG大会ボード。スイスドロー・総当たり・トーナメント・同期タイマー＆音声アナウンス・OMW%自動集計までスマホ1台で完結。" />
   <meta property="og:url" content="https://songlinerecords.github.io/choitaku/" />
   <meta property="og:image" content="https://songlinerecords.github.io/choitaku/ogp.png" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="720" />
+  <meta property="og:image:secure_url" content="https://songlinerecords.github.io/choitaku/ogp.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="ちょい卓 | ログイン不要の気楽な大会ボード" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ちょい卓 | ログイン不要の気楽な大会ボード" />
   <meta name="twitter:description" content="QRを読むだけで始められるTCG大会ボード。スイスドロー・総当たり・同期タイマー＆音声アナウンス・OMW%自動集計対応。" />
@@ -39,6 +59,7 @@
       }
     })();
   </script>
+  <!-- 【カスタマイズ: フォント】Tailwind既定フォント（OS別定石の並び） -->
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -58,6 +79,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <!-- QRCode.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- 【カスタマイズ: テーマ・色】各テーマのCSS変数（新しいテーマも html[data-theme="名前"] で追加可） -->
   <style>
     :root,
     html[data-theme="apple"] {
@@ -377,12 +399,21 @@
       margin: 0 auto;
       border-radius: 0;
     }
+    /* コイントス3D回転アニメーション */
+    @keyframes coinSpin {
+      0% { transform: rotateY(0deg) scale(1); }
+      50% { transform: rotateY(540deg) scale(1.16); }
+      100% { transform: rotateY(1080deg) scale(1); }
+    }
+    .coin-spinning {
+      animation: coinSpin 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- メインコンテナ -->
-  <div id="app" class="flex-1 w-full max-w-xl mx-auto flex flex-col">
+  <!-- メインコンテナ（スマホは1列・PC幅は各画面ごとに2カラム展開） -->
+  <div id="app" class="flex-1 w-full mx-auto flex flex-col">
     <!-- 初期ローディング表示 -->
     <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
       <div class="w-9 h-9 border-[3px] border-[#0071e3] border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -448,7 +479,8 @@
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 
     // =========================================================================
-    // 1. Firebase 初期化
+    // 1. 【カスタマイズ: Firebase接続】Firebase 初期化
+    //    ご自身の Firebase プロジェクトへ差し替える場合は以下を書き換えてください。
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyABE0PlicWjDcMkEKFOW7aZic7tU-MKgdA",
@@ -493,19 +525,27 @@
       wakeLockSentinel: null,
       // SCR-01用一時保持
       generatedShopUrl: "",
-      // SCR-02用フォーム保持
+      // 【カスタマイズ: 大会デフォルト設定】SCR-02 大会作成フォームの初期値
       draftTitle: "",
-      draftFormat: "swiss",
-      draftDuration: 25,
+      draftFormat: "swiss",         // "swiss" | "round_robin" | "tournament"
+      draftMatchFormat: "bo1",      // "bo1" | "bo3"
+      draftFirstTurnMode: "janken", // "janken" | "coin"
+      draftDuration: 25,            // 25 | 30 | 50 | 0（タイマーなし）
       // SCR-04 過去回戦閲覧タブ
       viewingRoundNo: null,
       lastKnownRoundNo: null,
       // 同日履歴のアコーディオン開閉
       expandedHistoryIds: {},
-      // 説明欄の開閉状態（初回のみ開き、一度見た後は自動で畳む）
+      // 説明欄の開閉状態（全画面デフォルト閉じ）
       hintOpenMap: {},
       // 管理メニューで名前編集中のプレイヤーID
-      editingPlayerId: null
+      editingPlayerId: null,
+      // コイントス回転中の卓ID
+      spinningMatchId: null,
+      // 二重送信防止ロック
+      isSubmitting: false,
+      // 確認モーダル閉じハンドラ（Esc・背景クリック用）
+      activeConfirmCancel: null
     };
 
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -538,9 +578,34 @@
       return window.location.origin + window.location.pathname;
     }
 
+    // 【カスタマイズ: 大会デフォルト設定】デフォルトの大会名テンプレート
     function getTodayDefaultTitle() {
       const d = new Date();
       return `${d.getMonth() + 1}/${d.getDate()} ジムバトル`;
+    }
+
+    // 日本語IME変換確定のEnterを無視し、確定済みのEnter押下だけを検知
+    function isConfirmedEnter(e) {
+      return e.key === "Enter" && !e.isComposing && e.keyCode !== 229;
+    }
+
+    // Enterやボタン連打による二重送信を防ぐ共通ラッパー
+    async function withSubmitLock(fn) {
+      if (state.isSubmitting) return false;
+      state.isSubmitting = true;
+      try {
+        return await fn();
+      } finally {
+        state.isSubmitting = false;
+      }
+    }
+
+    function matchFormatLabel(matchFormat) {
+      return matchFormat === "bo3" ? "BO3" : "BO1";
+    }
+
+    function firstTurnModeLabel(mode) {
+      return mode === "coin" ? "コイントス" : "じゃんけん";
     }
 
     function getTodayDateKey() {
@@ -755,11 +820,17 @@
           modal.classList.remove("flex");
           okBtn.onclick = null;
           cancelBtn.onclick = null;
+          modal.onclick = null;
+          state.activeConfirmCancel = null;
           resolve(val);
         };
 
+        state.activeConfirmCancel = () => cleanup(false);
         okBtn.onclick = () => cleanup(true);
         cancelBtn.onclick = () => cleanup(false);
+        modal.onclick = (e) => {
+          if (e.target === modal && showCancel) cleanup(false);
+        };
       });
     }
 
@@ -892,31 +963,81 @@
       showToast(`表示テーマを「${found.name}」に変更しました`);
     }
 
+    // PCレイアウト管理（1024px以上・この端末のみ localStorage 保存：Apple / Google）
+    const PC_LAYOUT_STORAGE_KEY = "choitaku_pc_layout";
+
+    function getCurrentPcLayout() {
+      try {
+        const saved = localStorage.getItem(PC_LAYOUT_STORAGE_KEY);
+        return saved === "google" ? "google" : "apple";
+      } catch (e) {
+        return "apple";
+      }
+    }
+
+    function applyPcLayout(layout) {
+      const next = layout === "google" ? "google" : "apple";
+      try {
+        localStorage.setItem(PC_LAYOUT_STORAGE_KEY, next);
+      } catch (e) {
+        console.warn("pc layout write failed:", e);
+      }
+      render();
+      showToast(`PCレイアウトを「${next === "google" ? "Google（右ペイン集約）" : "Apple（上部タイマー）"}」に変更しました`);
+    }
+
     function renderThemePickerSection() {
       const curId = getCurrentThemeId();
+      const curPcLayout = getCurrentPcLayout();
       return `
-        <section class="apple-card rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h4 class="text-xs font-semibold text-[#6e6e73]">表示テーマ（この端末のみ）</h4>
-            <span class="text-xs text-[#86868b]">他の方の画面は変わりません</span>
+        <section class="apple-card rounded-2xl p-4 space-y-4">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs font-semibold text-[#6e6e73]">表示テーマ（この端末のみ）</h4>
+              <span class="text-xs text-[#86868b]">他の方の画面は変わりません</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              ${THEME_LIST.map((item) => {
+                const active = item.id === curId;
+                return `
+                <button type="button" data-select-theme="${item.id}"
+                  class="t-choice-btn text-left p-3 rounded-2xl transition-all active:scale-[0.98] space-y-1.5 ${
+                    active ? "bg-[#0071e3]/[0.06] border-[#0071e3]" : "bg-[#f5f5f7]"
+                  }">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-bold text-[#1d1d1f] truncate">${active ? "✓ " : ""}${item.name}</span>
+                    <span class="text-[11px] text-[#6e6e73] shrink-0">${item.sub}</span>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    ${item.swatches.map((hex) => `<span class="w-4 h-4 rounded-md border border-black/15" style="background:${hex};"></span>`).join("")}
+                  </div>
+                </button>`;
+              }).join("")}
+            </div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            ${THEME_LIST.map((item) => {
-              const active = item.id === curId;
-              return `
-              <button type="button" data-select-theme="${item.id}"
-                class="t-choice-btn text-left p-3 rounded-2xl transition-all active:scale-[0.98] space-y-1.5 ${
-                  active ? "bg-[#0071e3]/[0.06] border-[#0071e3]" : "bg-[#f5f5f7]"
-                }">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-bold text-[#1d1d1f] truncate">${active ? "✓ " : ""}${item.name}</span>
-                  <span class="text-[11px] text-[#6e6e73] shrink-0">${item.sub}</span>
-                </div>
-                <div class="flex items-center gap-1">
-                  ${item.swatches.map((hex) => `<span class="w-4 h-4 rounded-md border border-black/15" style="background:${hex};"></span>`).join("")}
-                </div>
-              </button>`;
-            }).join("")}
+
+          <div class="space-y-2 pt-3 border-t border-black/[0.06]">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs font-semibold text-[#6e6e73]">PC画面レイアウト（幅1024px以上）</h4>
+              <span class="text-xs text-[#86868b]">この端末のみ</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+              ${[
+                { id: "apple", label: "Apple（上部タイマー）" },
+                { id: "google", label: "Google（右ペイン集約）" }
+              ]
+                .map((l) => {
+                  const active = curPcLayout === l.id;
+                  return `
+                  <button type="button" data-select-pc-layout="${l.id}"
+                    class="min-h-[40px] py-2 px-2 rounded-xl text-xs font-semibold transition-all ${
+                      active ? "bg-white text-[#1d1d1f] shadow-xs" : "text-[#6e6e73]"
+                    }">
+                    ${l.label}
+                  </button>`;
+                })
+                .join("")}
+            </div>
           </div>
         </section>
       `;
@@ -927,6 +1048,11 @@
       container.querySelectorAll("[data-select-theme]").forEach((btn) => {
         btn.onclick = () => {
           applyTheme(btn.getAttribute("data-select-theme"));
+        };
+      });
+      container.querySelectorAll("[data-select-pc-layout]").forEach((btn) => {
+        btn.onclick = () => {
+          applyPcLayout(btn.getAttribute("data-select-pc-layout"));
         };
       });
     }
@@ -950,7 +1076,8 @@
     }
 
     // =========================================================================
-    // 4. 競技ロジック（勝ち点・OMW%・順位計算・ペアリング生成）
+    // 4. 【カスタマイズ: 勝ち点・競技ルール】勝ち点・OMW%・順位計算・ペアリング生成
+    //    勝ち点配分（現在：勝3 / 負0 / 両敗0 / 不戦勝3）を変更する場合は calculateStandings を編集
     // =========================================================================
     function shuffleArray(arr) {
       const copy = [...arr];
@@ -1424,21 +1551,24 @@
     // 5. Firebase 操作アクション（トランザクション・CRUD）
     // =========================================================================
     async function createShop(shopName) {
-      const trimmed = shopName.trim();
-      if (trimmed.length < 1 || trimmed.length > 30) {
-        showToast("店舗名は1〜30文字で入力してください");
-        return;
-      }
-      const newShopId = generateId(8);
-      await set(ref(db, `shops/${newShopId}`), {
-        shopName: trimmed
-      });
-      saveInputHistory(HISTORY_KEY_SHOP, trimmed);
+      return withSubmitLock(async () => {
+        const trimmed = shopName.trim();
+        if (trimmed.length < 1 || trimmed.length > 30) {
+          showToast("店舗名は1〜30文字で入力してください");
+          return false;
+        }
+        const newShopId = generateId(8);
+        await set(ref(db, `shops/${newShopId}`), {
+          shopName: trimmed
+        });
+        saveInputHistory(HISTORY_KEY_SHOP, trimmed);
 
-      const newUrl = `${getBaseUrl()}?shop=${newShopId}`;
-      state.generatedShopUrl = newUrl;
-      render();
-      showToast("店舗専用QRを発行しました！");
+        const newUrl = `${getBaseUrl()}?shop=${newShopId}`;
+        state.generatedShopUrl = newUrl;
+        render();
+        showToast("店舗専用QRを発行しました！");
+        return true;
+      });
     }
 
     function navigateToShop(shopId) {
@@ -1447,72 +1577,79 @@
       bootFromUrl();
     }
 
-    async function createTournament(title, format, durationMin) {
-      const trimmedTitle = title.trim() || getTodayDefaultTitle();
-      const ok = await showConfirm({
-        title: "大会を作成しますか？",
-        message: `大会名：${trimmedTitle}\n方式：${formatLabel(format)}\n対戦時間：${durationMin > 0 ? durationMin + "分" : "タイマーなし"}`,
-        okText: "作成して受付開始"
-      });
-      if (!ok) return;
+    async function createTournament(title, format, durationMin, matchFormat = "bo1", firstTurnMode = "janken") {
+      return withSubmitLock(async () => {
+        const trimmedTitle = title.trim() || getTodayDefaultTitle();
+        const ok = await showConfirm({
+          title: "大会を作成しますか？",
+          message: `大会名：${trimmedTitle}\n方式：${formatLabel(format)}（${matchFormatLabel(matchFormat)}）\n先攻決め：${firstTurnModeLabel(firstTurnMode)}\n対戦時間：${durationMin > 0 ? durationMin + "分" : "タイマーなし"}`,
+          okText: "作成して受付開始"
+        });
+        if (!ok) return false;
 
-      const tId = generateId(10);
-      const durationMs = durationMin > 0 ? durationMin * 60 * 1000 : 0;
+        const tId = generateId(10);
+        const durationMs = durationMin > 0 ? durationMin * 60 * 1000 : 0;
 
-      await set(ref(db, `shops/${state.shopId}/tournament`), {
-        id: tId,
-        title: trimmedTitle,
-        format,
-        durationMin,
-        status: "entry",
-        currentRound: 0,
-        updatedAt: Date.now(),
-        timer: {
-          status: "stopped",
-          endTime: null,
-          remainingMs: durationMs
-        },
-        players: {},
-        rounds: {}
+        await set(ref(db, `shops/${state.shopId}/tournament`), {
+          id: tId,
+          title: trimmedTitle,
+          format,
+          matchFormat,
+          firstTurnMode,
+          durationMin,
+          status: "entry",
+          currentRound: 0,
+          updatedAt: Date.now(),
+          timer: {
+            status: "stopped",
+            endTime: null,
+            remainingMs: durationMs
+          },
+          players: {},
+          rounds: {}
+        });
+        showToast("受付を開始しました！");
+        return true;
       });
-      showToast("受付を開始しました！");
     }
 
     async function registerPlayer(name, isSelf = true) {
-      const trimmed = name.trim();
-      if (trimmed.length < 1 || trimmed.length > 15) {
-        showToast("ニックネームは1〜15文字で入力してください");
-        return false;
-      }
-      const t = state.tournament;
-      if (!t) return false;
+      return withSubmitLock(async () => {
+        const trimmed = name.trim();
+        if (trimmed.length < 1 || trimmed.length > 15) {
+          showToast("ニックネームは1〜15文字で入力してください");
+          return false;
+        }
+        const t = state.tournament;
+        if (!t) return false;
 
-      // 同名チェック
-      const existing = Object.values(t.players || {}).find((p) => p.name === trimmed);
-      if (existing) {
-        showToast("同じ名前の参加者がすでにいます");
-        return false;
-      }
+        // 同名チェック
+        const existing = Object.values(t.players || {}).find((p) => p.name === trimmed);
+        if (existing) {
+          showToast("同じ名前の参加者がすでにいます");
+          return false;
+        }
 
-      const pid = generateId(8);
-      await update(ref(db, `shops/${state.shopId}/tournament`), {
-        [`players/${pid}`]: {
-          name: trimmed,
-          dropped: false,
-          hasBye: false,
-          joinedAt: Date.now()
-        },
-        updatedAt: Date.now()
+        const pid = generateId(8);
+        await update(ref(db, `shops/${state.shopId}/tournament`), {
+          [`players/${pid}`]: {
+            name: trimmed,
+            dropped: false,
+            hasBye: false,
+            joinedAt: Date.now()
+          },
+          updatedAt: Date.now()
+        });
+
+        if (isSelf) {
+          saveMyPlayerId(state.shopId, t.id, pid);
+          saveInputHistory(HISTORY_KEY_PLAYER, trimmed);
+          showToast(`「${trimmed}」でエントリーしました！`);
+        } else {
+          showToast(`「${trimmed}」を追加しました`);
+        }
+        return true;
       });
-
-      if (isSelf) {
-        saveMyPlayerId(state.shopId, t.id, pid);
-        saveInputHistory(HISTORY_KEY_PLAYER, trimmed);
-        showToast(`「${trimmed}」でエントリーしました！`);
-      } else {
-        showToast(`「${trimmed}」を追加しました`);
-      }
-      return true;
     }
 
     async function switchPerspective(playerId) {
@@ -1587,7 +1724,7 @@
       });
     }
 
-    // 勝敗結果の記録・修正（再タップ解除対応）
+    // 勝敗結果の記録・修正（BO1：再タップ解除対応）
     async function recordMatchResult(roundNo, matchId, newResult) {
       const t = state.tournament;
       if (!t || !t.rounds || !t.rounds[roundNo] || !t.rounds[roundNo].matches[matchId]) return;
@@ -1598,6 +1735,189 @@
         [`rounds/${roundNo}/matches/${matchId}/result`]: finalResult,
         updatedAt: Date.now()
       });
+    }
+
+    // BO3 星取りスコア記録（2勝到達で自動確定・途中経過も共有）
+    async function recordBo3Score(roundNo, matchId, action) {
+      const t = state.tournament;
+      const m = t?.rounds?.[roundNo]?.matches?.[matchId];
+      if (!m || m.p2 === "BYE") return;
+
+      let p1Wins = Number(m.p1Wins || 0);
+      let p2Wins = Number(m.p2Wins || 0);
+      let result = m.result || null;
+
+      if (action === "p1_plus") {
+        if (result === "double_loss") result = null;
+        if (p1Wins >= 2) {
+          p1Wins = 1;
+        } else if (p2Wins < 2) {
+          p1Wins += 1;
+        }
+        result = p1Wins >= 2 ? "p1" : p2Wins >= 2 ? "p2" : null;
+      } else if (action === "p2_plus") {
+        if (result === "double_loss") result = null;
+        if (p2Wins >= 2) {
+          p2Wins = 1;
+        } else if (p1Wins < 2) {
+          p2Wins += 1;
+        }
+        result = p1Wins >= 2 ? "p1" : p2Wins >= 2 ? "p2" : null;
+      } else if (action === "double_loss") {
+        result = result === "double_loss" ? (p1Wins >= 2 ? "p1" : p2Wins >= 2 ? "p2" : null) : "double_loss";
+      } else if (action === "reset") {
+        p1Wins = 0;
+        p2Wins = 0;
+        result = null;
+      }
+
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        [`rounds/${roundNo}/matches/${matchId}/p1Wins`]: p1Wins,
+        [`rounds/${roundNo}/matches/${matchId}/p2Wins`]: p2Wins,
+        [`rounds/${roundNo}/matches/${matchId}/result`]: result,
+        updatedAt: Date.now()
+      });
+    }
+
+    // コイントス実行（1回振って50%で「表」＝選択権ありを決定し2人に同期）
+    async function tossCoinForMatch(roundNo, matchId) {
+      const t = state.tournament;
+      const m = t?.rounds?.[roundNo]?.matches?.[matchId];
+      if (!m || m.p2 === "BYE" || state.spinningMatchId) return;
+
+      if (m.coin && m.coin.winnerId) {
+        const ok = await showConfirm({
+          title: "コインを振り直しますか？",
+          message: "すでに決まっている先攻・後攻の結果と準備完了がリセットされます。",
+          okText: "振り直す",
+          okClass: "bg-[#ff9f0a] active:bg-[#d97706]"
+        });
+        if (!ok) return;
+      }
+
+      state.spinningMatchId = matchId;
+      render();
+
+      setTimeout(async () => {
+        try {
+          const winnerId = Math.random() < 0.5 ? m.p1 : m.p2;
+          await update(ref(db, `shops/${state.shopId}/tournament`), {
+            [`rounds/${roundNo}/matches/${matchId}/coin`]: {
+              winnerId,
+              choice: null,
+              firstPlayerId: null,
+              tossedAt: Date.now()
+            },
+            [`rounds/${roundNo}/matches/${matchId}/ready`]: false,
+            updatedAt: Date.now()
+          });
+        } finally {
+          state.spinningMatchId = null;
+          render();
+        }
+      }, 620);
+    }
+
+    // コインで表が出た側が「先攻 / 後攻」を選択
+    async function chooseFirstTurnForMatch(roundNo, matchId, choice) {
+      const t = state.tournament;
+      const m = t?.rounds?.[roundNo]?.matches?.[matchId];
+      if (!m || !m.coin || !m.coin.winnerId) return;
+
+      const winnerId = m.coin.winnerId;
+      const otherId = winnerId === m.p1 ? m.p2 : m.p1;
+      const firstPlayerId = choice === "first" ? winnerId : otherId;
+
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        [`rounds/${roundNo}/matches/${matchId}/coin/choice`]: choice,
+        [`rounds/${roundNo}/matches/${matchId}/coin/firstPlayerId`]: firstPlayerId,
+        updatedAt: Date.now()
+      });
+    }
+
+    // 卓の準備完了トグル（1卓1回・全卓揃うとタイマー開始が有効化）
+    async function toggleMatchReady(roundNo, matchId) {
+      const t = state.tournament;
+      const m = t?.rounds?.[roundNo]?.matches?.[matchId];
+      if (!m || m.p2 === "BYE") return;
+
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        [`rounds/${roundNo}/matches/${matchId}/ready`]: !m.ready,
+        updatedAt: Date.now()
+      });
+    }
+
+    // 保険：管理メニューから全卓をまとめて準備完了にする
+    async function markAllTablesReady() {
+      const t = state.tournament;
+      if (!t || t.status !== "playing") return;
+      const roundNo = t.currentRound || 1;
+      const matches = (t.rounds && t.rounds[roundNo] && t.rounds[roundNo].matches) || {};
+      const updates = { updatedAt: Date.now() };
+      Object.entries(matches).forEach(([mid, m]) => {
+        if (m && m.p2 !== "BYE") {
+          updates[`rounds/${roundNo}/matches/${mid}/ready`] = true;
+        }
+      });
+      await update(ref(db, `shops/${state.shopId}/tournament`), updates);
+      showToast("すべての卓を準備完了にしました");
+    }
+
+    // 試合本数（BO1 / BO3）の変更
+    async function changeMatchFormat(newMatchFormat) {
+      const t = state.tournament;
+      if (!t || t.status === "finished" || (t.matchFormat || "bo1") === newMatchFormat) return;
+      const ok = await showConfirm({
+        title: "試合本数を変更しますか？",
+        message: `試合本数を「${matchFormatLabel(newMatchFormat)}」に変更します。`,
+        okText: "変更する",
+        okClass: "bg-[#0071e3]"
+      });
+      if (!ok) return;
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        matchFormat: newMatchFormat,
+        updatedAt: Date.now()
+      });
+      showToast(`試合本数を「${matchFormatLabel(newMatchFormat)}」に変更しました`);
+    }
+
+    // 先攻決めモード（じゃんけん / コイントス）の変更
+    async function changeFirstTurnMode(newMode) {
+      const t = state.tournament;
+      if (!t || t.status === "finished" || (t.firstTurnMode || "janken") === newMode) return;
+      const ok = await showConfirm({
+        title: "先攻・後攻の決め方を変更しますか？",
+        message: `先攻・後攻の決め方を「${firstTurnModeLabel(newMode)}」に変更します。`,
+        okText: "変更する",
+        okClass: "bg-[#0071e3]"
+      });
+      if (!ok) return;
+      await update(ref(db, `shops/${state.shopId}/tournament`), {
+        firstTurnMode: newMode,
+        updatedAt: Date.now()
+      });
+      showToast(`先攻決めを「${firstTurnModeLabel(newMode)}」に変更しました`);
+    }
+
+    // コイントスモード時の準備完了カウントを計算
+    function getReadySummary(tournament) {
+      if (!tournament || tournament.status !== "playing") {
+        return { enabled: false, readyCount: 0, totalCount: 0, allReady: true };
+      }
+      if ((tournament.firstTurnMode || "janken") !== "coin") {
+        return { enabled: false, readyCount: 0, totalCount: 0, allReady: true };
+      }
+      const roundNo = tournament.currentRound || 1;
+      const matches = Object.values((tournament.rounds?.[roundNo]?.matches) || {});
+      const activeMatches = matches.filter((m) => m && m.p2 !== "BYE" && m.result !== "bye");
+      const readyCount = activeMatches.filter((m) => !!m.ready).length;
+      const totalCount = activeMatches.length;
+      return {
+        enabled: true,
+        readyCount,
+        totalCount,
+        allReady: totalCount === 0 || readyCount >= totalCount
+      };
     }
 
     // 次の回戦へ進む（runTransactionで同時操作ガード）
@@ -2015,11 +2335,18 @@
           updatedAt: Date.now()
         });
       } else {
+        // コイントスモード時は全卓準備完了まで初回開始をブロック
+        const isFreshStart = !timer.status || timer.status === "stopped";
+        const readySummary = getReadySummary(t);
+        if (isFreshStart && readySummary.enabled && !readySummary.allReady) {
+          showToast(`全卓の準備完了待ちです（${readySummary.readyCount}/${readySummary.totalCount}卓）`);
+          return;
+        }
+
         // 開始・再開：押した端末で音声をアンロックして音声担当にする
         unlockAudio();
         state.audioMuted = false;
 
-        const isFreshStart = !timer.status || timer.status === "stopped";
         const baseRem =
           timer.remainingMs && timer.remainingMs > 0
             ? timer.remainingMs
@@ -2115,7 +2442,7 @@
         }
       }
 
-      // 残り時間マイルストーン（10分・5分・3分・終了）
+      // 【カスタマイズ: 音声アナウンス】残り時間マイルストーン（秒数と読み上げ文言を自由に変更可）
       const prev = state.prevRemainingSec;
       const cur = info.remainingSec;
       if (prev !== null && cur < prev) {
@@ -2151,35 +2478,37 @@
         handleTimerAnnouncements(t.timer, info);
         syncWakeLock();
 
-        const clockEl = document.getElementById("sync-timer-clock");
-        const badgeEl = document.getElementById("sync-timer-badge");
-        if (!clockEl) return;
+        const clockEls = document.querySelectorAll(".js-sync-timer-clock");
+        const badgeEls = document.querySelectorAll(".js-sync-timer-badge");
+        if (clockEls.length === 0) return;
 
-        clockEl.textContent = info.isCountdown ? `あと ${info.countdownSec}` : info.text;
-        if (info.isCountdown) {
-          clockEl.classList.add("text-[#0071e3]");
-          clockEl.classList.remove("text-[#1d1d1f]", "text-[#ff3b30]");
-          if (badgeEl) {
+        clockEls.forEach((clockEl) => {
+          clockEl.textContent = info.isCountdown ? `あと ${info.countdownSec}` : info.text;
+          if (info.isCountdown) {
+            clockEl.classList.add("text-[#0071e3]");
+            clockEl.classList.remove("text-[#1d1d1f]", "text-[#ff3b30]");
+          } else if (info.isExpired) {
+            clockEl.classList.add("text-[#ff3b30]");
+            clockEl.classList.remove("text-[#1d1d1f]", "text-[#0071e3]");
+          } else {
+            clockEl.classList.remove("text-[#ff3b30]", "text-[#0071e3]");
+            clockEl.classList.add("text-[#1d1d1f]");
+          }
+        });
+        badgeEls.forEach((badgeEl) => {
+          if (info.isCountdown) {
             badgeEl.textContent = "開始カウント";
-            badgeEl.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3] text-white";
-          }
-        } else if (info.isExpired) {
-          clockEl.classList.add("text-[#ff3b30]");
-          clockEl.classList.remove("text-[#1d1d1f]", "text-[#0071e3]");
-          if (badgeEl) {
+            badgeEl.className = "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3] text-white";
+          } else if (info.isExpired) {
             badgeEl.textContent = "時間終了";
-            badgeEl.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#ff3b30] text-white animate-pulse";
-          }
-        } else {
-          clockEl.classList.remove("text-[#ff3b30]", "text-[#0071e3]");
-          clockEl.classList.add("text-[#1d1d1f]");
-          if (badgeEl) {
+            badgeEl.className = "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#ff3b30] text-white animate-pulse";
+          } else {
             badgeEl.textContent = info.isRunning ? "進行中" : "停止中";
             badgeEl.className = info.isRunning
-              ? "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3]"
-              : "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/[0.06] text-[#6e6e73]";
+              ? "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3]"
+              : "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/[0.06] text-[#6e6e73]";
           }
-        }
+        });
       }, 200);
     }
 
@@ -2283,6 +2612,9 @@
     }
 
     document.getElementById("admin-close-btn").onclick = closeAdminModal;
+    document.getElementById("admin-modal").onclick = (e) => {
+      if (e.target === document.getElementById("admin-modal")) closeAdminModal();
+    };
 
     function renderAdminModalBody() {
       const body = document.getElementById("admin-modal-body");
@@ -2376,10 +2708,10 @@
         <section class="apple-card rounded-2xl p-4 space-y-3">
           <h4 class="text-xs font-semibold text-[#6e6e73]">参加者の代理追加（途中参加）</h4>
           <div class="flex gap-2">
-            <input id="admin-add-player-input" type="text" maxlength="15" placeholder="プレイヤー名（最大15文字）"
+            <input id="admin-add-player-input" type="text" maxlength="15" placeholder="プレイヤー名（最大15文字・Enterで追加）"
               class="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#f5f5f7] border border-transparent text-sm text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
             <button id="admin-add-player-btn" type="button"
-              class="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] shrink-0 transition-all">
+              class="t-primary-btn min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] shrink-0 transition-all">
               追加
             </button>
           </div>
@@ -2482,20 +2814,73 @@
 
               <div class="space-y-2">
                 <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-semibold text-[#6e6e73]">試合本数の変更</h4>
+                  <span class="text-xs font-medium text-[#86868b]">1本先取 / 2本先取</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+                  ${[
+                    { id: "bo1", label: "BO1（1本先取）" },
+                    { id: "bo3", label: "BO3（2本先取）" }
+                  ]
+                    .map((mf) => {
+                      const active = (t.matchFormat || "bo1") === mf.id;
+                      return `
+                      <button type="button" data-change-match-format="${mf.id}"
+                        class="min-h-[40px] py-2 px-1.5 rounded-xl text-xs font-semibold transition-all ${
+                          active
+                            ? "bg-white text-[#1d1d1f] shadow-xs"
+                            : "text-[#6e6e73] active:text-[#1d1d1f]"
+                        }">
+                        ${mf.label}
+                      </button>`;
+                    })
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-semibold text-[#6e6e73]">先攻・後攻の決め方</h4>
+                  <span class="text-xs font-medium text-[#86868b]">コイントス切替可</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+                  ${[
+                    { id: "janken", label: "じゃんけん（各自）" },
+                    { id: "coin", label: "コイントス＋準備完了" }
+                  ]
+                    .map((ft) => {
+                      const active = (t.firstTurnMode || "janken") === ft.id;
+                      return `
+                      <button type="button" data-change-first-turn="${ft.id}"
+                        class="min-h-[40px] py-2 px-1.5 rounded-xl text-xs font-semibold transition-all ${
+                          active
+                            ? "bg-white text-[#1d1d1f] shadow-xs"
+                            : "text-[#6e6e73] active:text-[#1d1d1f]"
+                        }">
+                        ${ft.label}
+                      </button>`;
+                    })
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
                   <h4 class="text-xs font-semibold text-[#6e6e73]">対戦時間の変更</h4>
                   <span class="text-xs font-medium text-[#86868b]">1試合あたり</span>
                 </div>
-                <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+                <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
                   ${[
                     { min: 25, label: "25分" },
                     { min: 30, label: "30分" },
-                    { min: 0, label: "タイマーなし" }
+                    { min: 50, label: "50分" },
+                    { min: 0, label: "なし" }
                   ]
                     .map((d) => {
                       const active = (t.durationMin || 0) === d.min;
                       return `
                       <button type="button" data-change-duration="${d.min}"
-                        class="min-h-[40px] py-2 px-1.5 rounded-xl text-xs font-semibold transition-all ${
+                        class="min-h-[40px] py-2 px-1 rounded-xl text-xs font-semibold transition-all ${
                           active
                             ? "bg-white text-[#1d1d1f] shadow-xs"
                             : "text-[#6e6e73] active:text-[#1d1d1f]"
@@ -2517,6 +2902,15 @@
             <h4 class="text-xs font-semibold text-[#6e6e73]">タイマー・進行コントロール</h4>
           </div>
           <div class="divide-y divide-black/[0.06]">
+            ${
+              t.status === "playing" && (t.firstTurnMode || "janken") === "coin" && !getReadySummary(t).allReady
+                ? `<button id="admin-ready-all-btn" type="button"
+                    class="w-full min-h-[48px] py-3 px-4 bg-white text-[#1d1d1f] text-sm font-medium active:bg-[#f5f5f7] text-left flex items-center justify-between transition">
+                    <span>全卓をまとめて準備完了にする</span>
+                    <span class="text-xs font-semibold text-[#0071e3]">開始解除</span>
+                  </button>`
+                : ""
+            }
             ${
               t.durationMin > 0 && t.status === "playing"
                 ? `<button id="admin-reset-timer-btn" type="button"
@@ -2595,12 +2989,22 @@
         addInput.value = prevAddInputVal;
       }
       if (addBtn && addInput) {
-        addBtn.onclick = async () => {
+        const submitProxyAdd = async () => {
           const val = addInput.value;
           const ok = await registerPlayer(val, false);
           if (ok) {
             const latestInput = document.getElementById("admin-add-player-input");
-            if (latestInput) latestInput.value = "";
+            if (latestInput) {
+              latestInput.value = "";
+              latestInput.focus();
+            }
+          }
+        };
+        addBtn.onclick = submitProxyAdd;
+        addInput.onkeydown = (e) => {
+          if (isConfirmedEnter(e)) {
+            e.preventDefault();
+            submitProxyAdd();
           }
         };
       }
@@ -2626,8 +3030,13 @@
       });
       if (renameInput && state.editingPlayerId) {
         renameInput.onkeydown = async (e) => {
-          if (e.key === "Enter") {
+          if (isConfirmedEnter(e)) {
+            e.preventDefault();
             await renamePlayer(state.editingPlayerId, renameInput.value);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            state.editingPlayerId = null;
+            renderAdminModalBody();
           }
         };
       }
@@ -2670,6 +3079,13 @@
           showToast(`${p.name}さんを削除しました`);
         };
       });
+
+      const readyAllBtn = document.getElementById("admin-ready-all-btn");
+      if (readyAllBtn) {
+        readyAllBtn.onclick = async () => {
+          await markAllTablesReady();
+        };
+      }
 
       const resetTimerBtn = document.getElementById("admin-reset-timer-btn");
       if (resetTimerBtn) {
@@ -2715,6 +3131,18 @@
         };
       });
 
+      body.querySelectorAll("[data-change-match-format]").forEach((btn) => {
+        btn.onclick = async () => {
+          await changeMatchFormat(btn.getAttribute("data-change-match-format"));
+        };
+      });
+
+      body.querySelectorAll("[data-change-first-turn]").forEach((btn) => {
+        btn.onclick = async () => {
+          await changeFirstTurnMode(btn.getAttribute("data-change-first-turn"));
+        };
+      });
+
       body.querySelectorAll("[data-change-duration]").forEach((btn) => {
         btn.onclick = async () => {
           await changeTournamentDuration(Number(btn.getAttribute("data-change-duration")));
@@ -2727,7 +3155,7 @@
     }
 
     // =========================================================================
-    // 8. 画面描画（全6画面）
+    // 8. 【カスタマイズ: 画面ごとの見た目】画面描画（全6画面・PC 2カラム対応）
     // =========================================================================
     function render() {
       const app = document.getElementById("app");
@@ -2759,13 +3187,14 @@
     }
 
     // -------------------------------------------------------------------------
-    // SCR-01: 店舗QR発行画面
+    // SCR-01: 店舗QR発行画面（PC幅でQR発行後は左右2列）
     // -------------------------------------------------------------------------
     function renderScr01ShopQr(app) {
       const shopHistory = getInputHistory(HISTORY_KEY_SHOP);
+      const hasGenerated = !!state.generatedShopUrl;
       app.innerHTML = `
-        <header class="px-5 pt-8 pb-4">
-          <div class="flex items-center gap-3.5 mb-2">
+        <header class="w-full px-5 pt-8 pb-4">
+          <div class="${hasGenerated ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto flex items-center gap-3.5 mb-2">
             <img src="./icon-192.png" alt="ちょい卓" class="w-11 h-11 rounded-[11px] shadow-xs shrink-0" />
             <div>
               <h1 class="text-2xl font-bold tracking-tight text-[#1d1d1f] leading-tight">ちょい卓</h1>
@@ -2774,88 +3203,99 @@
           </div>
         </header>
 
-        <main class="px-5 pb-8 space-y-5 flex-1">
-          <div class="apple-card rounded-3xl p-6 space-y-5">
-            <div>
-              <span class="text-xs font-semibold text-[#0071e3]">店舗・グループ専用QR発行</span>
-              <h2 class="text-xl font-bold tracking-tight text-[#1d1d1f] mt-1">専用QRコードを発行する</h2>
-              ${renderCollapsibleHint("hint_scr01", "お店やサークルの名前を入れるだけで、専用の大会URLとQRコードを発行します。一度印刷して卓に置いておけば、次回以降も同じQRからすぐ大会を始められます。", "mt-2")}
+        <main class="w-full ${hasGenerated ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto px-5 pb-10 flex-1">
+          <div class="${hasGenerated ? "grid grid-cols-1 lg:grid-cols-2 gap-6 items-start" : "space-y-5"}">
+            <div class="apple-card rounded-3xl p-6 space-y-5">
+              <div>
+                <span class="text-xs font-semibold text-[#0071e3]">店舗・グループ専用QR発行</span>
+                <h2 class="text-xl font-bold tracking-tight text-[#1d1d1f] mt-1">専用QRコードを発行する</h2>
+                ${renderCollapsibleHint("hint_scr01", "お店やサークルの名前を入れるだけで、専用の大会URLとQRコードを発行します。一度印刷して卓に置いておけば、次回以降も同じQRからすぐ大会を始められます。", "mt-2")}
+              </div>
+
+              <div>
+                <label for="shop-name-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">店舗名・グループ名（1〜30文字）</label>
+                <input id="shop-name-input" name="shop_name" type="text" maxlength="30" autocomplete="organization" list="shop-name-history" placeholder="例：カードショップ観音寺 / 身内ポケカ会"
+                  class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-sm font-medium text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
+                <datalist id="shop-name-history">
+                  ${shopHistory.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
+                </datalist>
+                ${
+                  shopHistory.length > 0
+                    ? `
+                    <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs text-[#86868b] mr-0.5">過去の入力:</span>
+                      ${shopHistory
+                        .slice(0, 5)
+                        .map(
+                          (name) => `
+                          <button type="button" data-shop-history="${escapeHtml(name)}"
+                            class="t-choice-btn min-h-[32px] px-3 py-1 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-medium active:scale-[0.98] transition">
+                            ${escapeHtml(name)}
+                          </button>`
+                        )
+                        .join("")}
+                    </div>
+                  `
+                    : ""
+                }
+              </div>
+
+              <button id="issue-qr-btn" type="button"
+                class="t-primary-btn w-full min-h-[50px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
+                専用QRコードを発行する
+              </button>
             </div>
 
-            <div>
-              <label for="shop-name-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">店舗名・グループ名（1〜30文字）</label>
-              <input id="shop-name-input" name="shop_name" type="text" maxlength="30" autocomplete="organization" list="shop-name-history" placeholder="例：カードショップ観音寺 / 身内ポケカ会"
-                class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-sm font-medium text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
-              <datalist id="shop-name-history">
-                ${shopHistory.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
-              </datalist>
-              ${
-                shopHistory.length > 0
-                  ? `
-                  <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <span class="text-xs text-[#86868b] mr-0.5">過去の入力:</span>
-                    ${shopHistory
-                      .slice(0, 5)
-                      .map(
-                        (name) => `
-                        <button type="button" data-shop-history="${escapeHtml(name)}"
-                          class="min-h-[32px] px-3 py-1 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-medium active:bg-[#e8e8ed] transition">
-                          ${escapeHtml(name)}
-                        </button>`
-                      )
-                      .join("")}
-                  </div>
-                `
-                  : ""
-              }
-            </div>
-
-            <button id="issue-qr-btn" type="button"
-              class="t-primary-btn w-full min-h-[50px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
-              専用QRコードを発行する
-            </button>
+            ${
+              hasGenerated
+                ? `
+              <div class="apple-card rounded-3xl p-6 space-y-4 text-center ring-1 ring-[#0071e3]/20">
+                <div class="inline-block px-3.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold">
+                  発行完了・このQRを保存または印刷してください
+                </div>
+                <div id="qrcode" class="p-3 bg-white inline-block rounded-2xl border border-black/[0.06]"></div>
+                <div class="bg-[#f5f5f7] rounded-2xl p-3.5 text-left">
+                  <p class="text-xs font-medium text-[#6e6e73] mb-1">専用URL（ブックマーク推奨）</p>
+                  <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(state.generatedShopUrl)}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button id="copy-shop-url-btn" type="button"
+                    class="t-outline-btn t-primary-btn min-h-[44px] py-3 px-3 rounded-2xl text-sm font-semibold active:scale-[0.98] transition-all">
+                    URLをコピー
+                  </button>
+                  <button id="open-shop-btn" type="button"
+                    class="t-primary-btn min-h-[44px] py-3 px-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] transition-all">
+                    大会画面を開く
+                  </button>
+                </div>
+              </div>
+            `
+                : ""
+            }
           </div>
-
-          ${
-            state.generatedShopUrl
-              ? `
-            <div class="apple-card rounded-3xl p-6 space-y-4 text-center ring-1 ring-[#0071e3]/20">
-              <div class="inline-block px-3.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold">
-                発行完了・このQRを保存または印刷してください
-              </div>
-              <div id="qrcode" class="p-3 bg-white inline-block rounded-2xl border border-black/[0.06]"></div>
-              <div class="bg-[#f5f5f7] rounded-2xl p-3.5 text-left">
-                <p class="text-xs font-medium text-[#6e6e73] mb-1">専用URL（ブックマーク推奨）</p>
-                <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(state.generatedShopUrl)}</p>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <button id="copy-shop-url-btn" type="button"
-                  class="t-outline-btn t-primary-btn min-h-[44px] py-3 px-3 rounded-2xl text-sm font-semibold active:scale-[0.98] transition-all">
-                  URLをコピー
-                </button>
-                <button id="open-shop-btn" type="button"
-                  class="t-primary-btn min-h-[44px] py-3 px-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] transition-all">
-                  大会画面を開く
-                </button>
-              </div>
-            </div>
-          `
-              : ""
-          }
         </main>
       `;
 
-      document.getElementById("issue-qr-btn").onclick = async () => {
-        const val = document.getElementById("shop-name-input").value;
-        await createShop(val);
+      const shopInput = document.getElementById("shop-name-input");
+      const issueBtn = document.getElementById("issue-qr-btn");
+      const submitShop = async () => {
+        if (shopInput) await createShop(shopInput.value);
       };
+      if (issueBtn) issueBtn.onclick = submitShop;
+      if (shopInput) {
+        shopInput.onkeydown = (e) => {
+          if (isConfirmedEnter(e)) {
+            e.preventDefault();
+            submitShop();
+          }
+        };
+      }
 
       app.querySelectorAll("[data-shop-history]").forEach((btn) => {
         btn.onclick = () => {
-          const input = document.getElementById("shop-name-input");
-          if (input) {
-            input.value = btn.getAttribute("data-shop-history") || "";
-            input.focus();
+          if (shopInput) {
+            shopInput.value = btn.getAttribute("data-shop-history") || "";
+            shopInput.focus();
           }
         };
       });
@@ -2884,116 +3324,180 @@
     }
 
     // -------------------------------------------------------------------------
-    // SCR-02: 大会作成画面
+    // SCR-02: 大会作成画面（BO1/BO3・先攻決めモード・PC幅2カラム対応）
     // -------------------------------------------------------------------------
     function renderScr02CreateTournament(app) {
       if (!state.draftTitle) state.draftTitle = getTodayDefaultTitle();
+      const hasHistory = getTodayHistoryList().length > 0;
 
       const formats = [
         { id: "swiss", name: "スイスドロー", desc: "勝敗が近い人同士で対戦（ジムバトル標準）" },
         { id: "round_robin", name: "総当たり", desc: "全員と1回ずつ対戦（少人数向け）" },
         { id: "tournament", name: "トーナメント", desc: "負けたら終わりの勝ち抜き戦" }
       ];
+      const matchFormats = [
+        { id: "bo1", label: "BO1（1本先取）" },
+        { id: "bo3", label: "BO3（2本先取）" }
+      ];
+      const firstTurnModes = [
+        { id: "janken", label: "じゃんけん（各自）" },
+        { id: "coin", label: "コイントス＋準備完了" }
+      ];
       const durations = [
         { min: 25, label: "25分" },
         { min: 30, label: "30分" },
-        { min: 0, label: "タイマーなし" }
+        { min: 50, label: "50分" },
+        { min: 0, label: "なし" }
       ];
 
       app.innerHTML = `
-        <header class="sticky top-0 z-20 apple-glass border-b border-black/[0.06] px-5 py-3.5 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <img src="./icon-192.png" alt="ちょい卓" class="w-9 h-9 rounded-[9px] shadow-2xs shrink-0" />
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs font-semibold text-[#0071e3] shrink-0">ちょい卓</span>
-                <span class="text-xs text-[#6e6e73] font-medium truncate">${escapeHtml(state.shopName || "店舗ボード")}</span>
-              </div>
-              <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] leading-snug">新しい大会を作成</h1>
-            </div>
-          </div>
-          <button id="open-shop-qr-btn" type="button" class="t-header-qr-btn min-h-[40px] px-4 inline-flex items-center text-xs font-bold active:scale-[0.97] shrink-0 transition-all">
-            店舗QRを表示
-          </button>
-        </header>
-
-        <main class="p-5 space-y-5 flex-1 pb-10">
-          <div class="apple-card rounded-3xl p-6 space-y-6">
-            <!-- 大会名 -->
-            <div>
-              <label for="tournament-title-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">大会名</label>
-              <input id="tournament-title-input" type="text" maxlength="40" value="${escapeHtml(state.draftTitle)}"
-                class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-[15px] font-semibold text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
-            </div>
-
-            <!-- 大会方式 -->
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="block text-xs font-semibold text-[#6e6e73]">大会方式</span>
-                <button type="button" data-toggle-hint="hint_scr02_format" class="text-xs font-medium text-[#6e6e73] active:opacity-70">
-                  ${isHintOpen("hint_scr02_format") ? "閉じる ▴" : "説明 ▾"}
-                </button>
-              </div>
-              <div class="space-y-2.5">
-                ${formats
-                  .map((f) => {
-                    const selected = state.draftFormat === f.id;
-                    const showFormatDesc = isHintOpen("hint_scr02_format");
-                    return `
-                    <button type="button" data-select-format="${f.id}"
-                      class="w-full ${showFormatDesc ? "min-h-[60px] p-4" : "min-h-[48px] px-4 py-3"} text-left rounded-2xl border transition-all active:scale-[0.99] flex items-center justify-between gap-3 ${
-                        selected
-                          ? "border-[#0071e3] bg-[#0071e3]/[0.06]"
-                          : "t-choice-btn bg-[#f5f5f7]"
-                      }">
-                      <div>
-                        <div class="text-[15px] font-semibold text-[#1d1d1f]">${f.name}</div>
-                        ${showFormatDesc ? `<div class="text-xs text-[#6e6e73] mt-0.5">${f.desc}</div>` : ""}
-                      </div>
-                      <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        selected ? "border-[#0071e3] bg-[#0071e3]" : "border-black/20 bg-white"
-                      }">
-                        ${selected ? `<div class="w-2 h-2 rounded-full bg-white"></div>` : ""}
-                      </div>
-                    </button>`;
-                  })
-                  .join("")}
+        <header class="sticky top-0 z-20 apple-glass border-b border-black/[0.06] px-5 py-3.5">
+          <div class="${hasHistory ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="./icon-192.png" alt="ちょい卓" class="w-9 h-9 rounded-[9px] shadow-2xs shrink-0" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-semibold text-[#0071e3] shrink-0">ちょい卓</span>
+                  <span class="text-xs text-[#6e6e73] font-medium truncate">${escapeHtml(state.shopName || "店舗ボード")}</span>
+                </div>
+                <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] leading-snug">新しい大会を作成</h1>
               </div>
             </div>
-
-            <!-- 対戦時間（セグメンテッドコントロール風） -->
-            <div>
-              <span class="block text-xs font-semibold text-[#6e6e73] mb-2">1試合の制限時間</span>
-              <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
-                ${durations
-                  .map((d) => {
-                    const selected = state.draftDuration === d.min;
-                    return `
-                    <button type="button" data-select-duration="${d.min}"
-                      class="min-h-[42px] py-2.5 px-2 rounded-xl text-xs font-semibold transition-all ${
-                        selected
-                          ? "bg-white text-[#1d1d1f] shadow-xs"
-                          : "text-[#6e6e73] active:text-[#1d1d1f]"
-                      }">
-                      ${d.label}
-                    </button>`;
-                  })
-                  .join("")}
-              </div>
-            </div>
-
-            <button id="create-tournament-btn" type="button"
-              class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
-              大会を作成する（受付開始）
+            <button id="open-shop-qr-btn" type="button" class="t-header-qr-btn min-h-[40px] px-4 inline-flex items-center text-xs font-bold active:scale-[0.97] shrink-0 transition-all">
+              店舗QRを表示
             </button>
           </div>
+        </header>
 
-          ${renderDailyHistorySection("今日の大会結果")}
+        <main class="w-full ${hasHistory ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto p-5 flex-1 pb-10">
+          <div class="${hasHistory ? "grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start" : "space-y-5"}">
+            <div class="space-y-5">
+              <div class="apple-card rounded-3xl p-6 space-y-5">
+                <!-- 大会名 -->
+                <div>
+                  <label for="tournament-title-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">大会名</label>
+                  <input id="tournament-title-input" type="text" maxlength="40" value="${escapeHtml(state.draftTitle)}"
+                    class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-[15px] font-semibold text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
+                </div>
 
-          <div class="pt-3 text-center">
-            <a href="${escapeHtml(getBaseUrl())}" class="t-outline-btn inline-flex items-center justify-center min-h-[42px] px-4 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
-              別店舗・別グループ用のQRを新しく発行する
-            </a>
+                <!-- 大会方式 -->
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="block text-xs font-semibold text-[#6e6e73]">大会方式</span>
+                    <button type="button" data-toggle-hint="hint_scr02_format" class="text-xs font-medium text-[#6e6e73] active:opacity-70">
+                      ${isHintOpen("hint_scr02_format") ? "閉じる ▴" : "説明 ▾"}
+                    </button>
+                  </div>
+                  <div class="space-y-2">
+                    ${formats
+                      .map((f) => {
+                        const selected = state.draftFormat === f.id;
+                        const showFormatDesc = isHintOpen("hint_scr02_format");
+                        return `
+                        <button type="button" data-select-format="${f.id}"
+                          class="w-full ${showFormatDesc ? "min-h-[60px] p-4" : "min-h-[48px] px-4 py-3"} text-left rounded-2xl border transition-all active:scale-[0.99] flex items-center justify-between gap-3 ${
+                            selected
+                              ? "border-[#0071e3] bg-[#0071e3]/[0.06]"
+                              : "t-choice-btn bg-[#f5f5f7]"
+                          }">
+                          <div>
+                            <div class="text-[15px] font-semibold text-[#1d1d1f]">${f.name}</div>
+                            ${showFormatDesc ? `<div class="text-xs text-[#6e6e73] mt-0.5">${f.desc}</div>` : ""}
+                          </div>
+                          <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            selected ? "border-[#0071e3] bg-[#0071e3]" : "border-black/20 bg-white"
+                          }">
+                            ${selected ? `<div class="w-2 h-2 rounded-full bg-white"></div>` : ""}
+                          </div>
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>
+                </div>
+
+                <!-- 試合本数（BO1 / BO3） -->
+                <div>
+                  <span class="block text-xs font-semibold text-[#6e6e73] mb-2">試合本数</span>
+                  <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+                    ${matchFormats
+                      .map((mf) => {
+                        const selected = state.draftMatchFormat === mf.id;
+                        return `
+                        <button type="button" data-select-match-format="${mf.id}"
+                          class="min-h-[42px] py-2.5 px-2 rounded-xl text-xs font-semibold transition-all ${
+                            selected
+                              ? "bg-white text-[#1d1d1f] shadow-xs"
+                              : "text-[#6e6e73] active:text-[#1d1d1f]"
+                          }">
+                          ${mf.label}
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>
+                </div>
+
+                <!-- 先攻・後攻の決め方 -->
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="block text-xs font-semibold text-[#6e6e73]">先攻・後攻の決め方</span>
+                    <button type="button" data-toggle-hint="hint_scr02_firstturn" class="text-xs font-medium text-[#6e6e73] active:opacity-70">
+                      ${isHintOpen("hint_scr02_firstturn") ? "閉じる ▴" : "説明 ▾"}
+                    </button>
+                  </div>
+                  ${isHintOpen("hint_scr02_firstturn") ? renderCollapsibleHint("hint_scr02_firstturn", "「コイントス＋準備完了」を選ぶと、各卓でアプリ上のコインを振って先攻・後攻を決め、全卓の準備完了が揃ってからタイマーを開始できます。", "mb-2") : ""}
+                  <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+                    ${firstTurnModes
+                      .map((ft) => {
+                        const selected = state.draftFirstTurnMode === ft.id;
+                        return `
+                        <button type="button" data-select-first-turn="${ft.id}"
+                          class="min-h-[42px] py-2.5 px-2 rounded-xl text-xs font-semibold transition-all ${
+                            selected
+                              ? "bg-white text-[#1d1d1f] shadow-xs"
+                              : "text-[#6e6e73] active:text-[#1d1d1f]"
+                          }">
+                          ${ft.label}
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>
+                </div>
+
+                <!-- 対戦時間 -->
+                <div>
+                  <span class="block text-xs font-semibold text-[#6e6e73] mb-2">1試合の制限時間</span>
+                  <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
+                    ${durations
+                      .map((d) => {
+                        const selected = state.draftDuration === d.min;
+                        return `
+                        <button type="button" data-select-duration="${d.min}"
+                          class="min-h-[42px] py-2.5 px-1.5 rounded-xl text-xs font-semibold transition-all ${
+                            selected
+                              ? "bg-white text-[#1d1d1f] shadow-xs"
+                              : "text-[#6e6e73] active:text-[#1d1d1f]"
+                          }">
+                          ${d.label}
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>
+                </div>
+
+                <button id="create-tournament-btn" type="button"
+                  class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
+                  大会を作成する（受付開始）
+                </button>
+              </div>
+
+              <div class="pt-1 text-center">
+                <a href="${escapeHtml(getBaseUrl())}" class="t-outline-btn inline-flex items-center justify-center min-h-[42px] px-4 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
+                  別店舗・別グループ用のQRを新しく発行する
+                </a>
+              </div>
+            </div>
+
+            ${hasHistory ? `<div class="space-y-4">${renderDailyHistorySection("今日の大会結果")}</div>` : ""}
           </div>
         </main>
       `;
@@ -3001,14 +3505,44 @@
       const openShopQrBtn = document.getElementById("open-shop-qr-btn");
       if (openShopQrBtn) openShopQrBtn.onclick = openAdminModal;
 
+      const submitTournament = async () => {
+        await createTournament(
+          state.draftTitle,
+          state.draftFormat,
+          state.draftDuration,
+          state.draftMatchFormat,
+          state.draftFirstTurnMode
+        );
+      };
+
       const titleInput = document.getElementById("tournament-title-input");
       titleInput.oninput = (e) => {
         state.draftTitle = e.target.value;
+      };
+      titleInput.onkeydown = (e) => {
+        if (isConfirmedEnter(e)) {
+          e.preventDefault();
+          submitTournament();
+        }
       };
 
       app.querySelectorAll("[data-select-format]").forEach((btn) => {
         btn.onclick = () => {
           state.draftFormat = btn.getAttribute("data-select-format");
+          render();
+        };
+      });
+
+      app.querySelectorAll("[data-select-match-format]").forEach((btn) => {
+        btn.onclick = () => {
+          state.draftMatchFormat = btn.getAttribute("data-select-match-format");
+          render();
+        };
+      });
+
+      app.querySelectorAll("[data-select-first-turn]").forEach((btn) => {
+        btn.onclick = () => {
+          state.draftFirstTurnMode = btn.getAttribute("data-select-first-turn");
           render();
         };
       });
@@ -3020,15 +3554,13 @@
         };
       });
 
-      document.getElementById("create-tournament-btn").onclick = async () => {
-        await createTournament(state.draftTitle, state.draftFormat, state.draftDuration);
-      };
+      document.getElementById("create-tournament-btn").onclick = submitTournament;
 
       bindHistoryToggleEvents(app);
     }
 
     // -------------------------------------------------------------------------
-    // SCR-03: 受付画面
+    // SCR-03: 受付画面（PC幅で左：登録＆開始／右：参加者2列グリッド）
     // -------------------------------------------------------------------------
     function renderScr03Entry(app) {
       const t = state.tournament;
@@ -3043,141 +3575,177 @@
 
       app.innerHTML = `
         <header class="sticky top-0 z-20 apple-glass border-b border-black/[0.06] px-5 py-3.5">
-          <div class="flex items-center gap-3 min-w-0">
-            <img src="./icon-192.png" alt="ちょい卓" class="w-9 h-9 rounded-[9px] shadow-2xs shrink-0" />
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] shrink-0">受付中</span>
-                <span class="text-xs font-medium text-[#6e6e73] truncate">${escapeHtml(state.shopName || "")}</span>
+          <div class="max-w-xl lg:max-w-5xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="./icon-192.png" alt="ちょい卓" class="w-9 h-9 rounded-[9px] shadow-2xs shrink-0" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] shrink-0">受付中</span>
+                  <span class="text-xs font-medium text-[#6e6e73] truncate">${escapeHtml(state.shopName || "")}</span>
+                </div>
+                <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate mt-0.5">${escapeHtml(t.title)}</h1>
               </div>
-              <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate mt-0.5">${escapeHtml(t.title)}</h1>
             </div>
-          </div>
-          <div class="mt-2 flex items-center gap-2 text-xs text-[#6e6e73] font-medium flex-wrap">
-            <span>${formatLabel(t.format)}</span>
-            <span class="text-black/20">•</span>
-            <span>${t.durationMin > 0 ? t.durationMin + "分" : "タイマーなし"}</span>
-            ${
-              roundInfo
-                ? `<span class="text-black/20">•</span>
-                   <span class="text-[#0071e3] font-semibold tabular-nums">${roundInfo.label}</span>`
-                : ""
-            }
+            <div class="flex items-center gap-2 text-xs text-[#6e6e73] font-medium flex-wrap">
+              <span>${formatLabel(t.format)}</span>
+              <span class="opacity-40">•</span>
+              <span>${matchFormatLabel(t.matchFormat)}</span>
+              <span class="opacity-40">•</span>
+              <span>${firstTurnModeLabel(t.firstTurnMode)}</span>
+              <span class="opacity-40">•</span>
+              <span>${t.durationMin > 0 ? t.durationMin + "分" : "タイマーなし"}</span>
+              ${
+                roundInfo
+                  ? `<span class="opacity-40">•</span>
+                     <span class="text-[#0071e3] font-semibold tabular-nums">${roundInfo.label}</span>`
+                  : ""
+              }
+            </div>
           </div>
         </header>
 
-        <main class="p-4 space-y-4 flex-1 pb-28">
-          <!-- 参加登録エリア / 登録済みステータス -->
-          ${
-            !myPlayer
-              ? `
-              <div class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
-                <div>
-                  <span class="text-sm font-bold text-[#1d1d1f] block">ニックネームを入れて参加</span>
-                  ${renderCollapsibleHint("hint_scr03_entry", "すでにリストに名前がある場合は、下の参加者一覧から名前をタップして切り替えられます。", "mt-1")}
-                </div>
-                <div class="flex gap-2">
-                  <input id="entry-name-input" name="player_name" type="text" maxlength="15" autocomplete="nickname" list="player-name-history" placeholder="ニックネーム（最大15文字）"
-                    class="flex-1 min-h-[46px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-sm font-medium text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
-                  <datalist id="player-name-history">
-                    ${playerHistory.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
-                  </datalist>
-                  <button id="entry-submit-btn" type="button"
-                    class="min-h-[46px] px-5 py-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] shrink-0 transition-all">
-                    参加する
-                  </button>
-                </div>
-                ${
-                  playerHistory.length > 0
-                    ? `
-                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <span class="text-xs text-[#86868b] mr-0.5">過去の入力:</span>
-                      ${playerHistory
-                        .slice(0, 5)
-                        .map(
-                          (name) => `
-                          <button type="button" data-player-history="${escapeHtml(name)}"
-                            class="min-h-[32px] px-3 py-1 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-medium active:bg-[#e8e8ed] transition">
-                            ${escapeHtml(name)}
-                          </button>`
-                        )
-                        .join("")}
+        <main class="w-full max-w-xl lg:max-w-5xl mx-auto p-4 lg:p-6 flex-1 pb-28 lg:pb-10">
+          <div class="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5 lg:gap-6 items-start">
+            <!-- 左カラム：参加登録＋PC用開始パネル -->
+            <div class="space-y-4">
+              ${
+                !myPlayer
+                  ? `
+                  <div class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-sm font-bold text-[#1d1d1f]">ニックネームを入れて参加</span>
+                      ${!isHintOpen("hint_scr03_entry") ? `<button type="button" data-toggle-hint="hint_scr03_entry" class="text-xs font-medium text-[#6e6e73] active:opacity-70">説明 ▾</button>` : ""}
                     </div>
-                  `
-                    : ""
-                }
-              </div>
-            `
-              : `
-              <div class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/20 space-y-2">
-                <div class="min-w-0">
-                  <span class="text-xs font-semibold text-[#0071e3] block">エントリー完了（あなた）</span>
-                  <span class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate block mt-0.5">${escapeHtml(myPlayer.name)}</span>
-                </div>
-                ${renderCollapsibleHint("hint_scr03_done", "参加者一覧で他の人の名前をタップすると、表示視点の切り替えや代理操作ができます。")}
-              </div>
-            `
-          }
+                    ${isHintOpen("hint_scr03_entry") ? renderCollapsibleHint("hint_scr03_entry", "すでにリストに名前がある場合は、参加者一覧から名前をタップして切り替えられます。") : ""}
+                    <div class="flex gap-2">
+                      <input id="entry-name-input" name="player_name" type="text" maxlength="15" autocomplete="nickname" list="player-name-history" placeholder="ニックネーム（最大15文字）"
+                        class="flex-1 min-h-[46px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-sm font-medium text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
+                      <datalist id="player-name-history">
+                        ${playerHistory.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
+                      </datalist>
+                      <button id="entry-submit-btn" type="button"
+                        class="t-primary-btn min-h-[46px] px-5 py-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] shrink-0 transition-all">
+                        参加する
+                      </button>
+                    </div>
+                    ${
+                      playerHistory.length > 0
+                        ? `
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <span class="text-xs text-[#86868b] mr-0.5">過去の入力:</span>
+                          ${playerHistory
+                            .slice(0, 5)
+                            .map(
+                              (name) => `
+                              <button type="button" data-player-history="${escapeHtml(name)}"
+                                class="t-choice-btn min-h-[32px] px-3 py-1 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-medium active:scale-[0.98] transition">
+                                ${escapeHtml(name)}
+                              </button>`
+                            )
+                            .join("")}
+                        </div>
+                      `
+                        : ""
+                    }
+                  </div>
+                `
+                  : `
+                  <div class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/20 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <span class="text-xs font-semibold text-[#0071e3] block">エントリー完了（あなた）</span>
+                        <span class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate block mt-0.5">${escapeHtml(myPlayer.name)}</span>
+                      </div>
+                      ${!isHintOpen("hint_scr03_done") ? `<button type="button" data-toggle-hint="hint_scr03_done" class="text-xs font-medium text-[#6e6e73] active:opacity-70 shrink-0">説明 ▾</button>` : ""}
+                    </div>
+                    ${isHintOpen("hint_scr03_done") ? renderCollapsibleHint("hint_scr03_done", "参加者一覧で他の人の名前をタップすると、表示視点の切り替えや代理操作ができます。") : ""}
+                  </div>
+                `
+              }
 
-          <!-- 参加者一覧 -->
-          <div class="apple-card rounded-3xl overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-black/[0.06] flex items-center justify-between">
-              <h2 class="text-sm font-bold text-[#1d1d1f]">参加者一覧</h2>
-              <span class="px-2.5 py-0.5 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-semibold tabular-nums">
-                ${activeCount}名
-              </span>
+              <!-- PC専用：開始ボタン＆管理メニューカード -->
+              <div class="hidden lg:block apple-card rounded-3xl p-5 space-y-3">
+                <span class="text-xs font-semibold text-[#6e6e73] block">大会の進行</span>
+                <button type="button" class="js-start-round1-btn t-primary-btn w-full min-h-[50px] py-3.5 px-5 rounded-2xl text-[15px] font-semibold transition-all ${
+                  activeCount >= 2
+                    ? "bg-[#0071e3] text-white active:scale-[0.98]"
+                    : "bg-[#e8e8ed] text-[#86868b] cursor-not-allowed"
+                }" ${activeCount < 2 ? "disabled" : ""}>
+                  ${
+                    activeCount >= 2
+                      ? `1回戦を開始する（${activeCount}名${roundInfo ? `・${roundInfo.label}` : ""}）`
+                      : "2名以上集まると開始できます"
+                  }
+                </button>
+                <button type="button"
+                  class="js-open-admin-btn t-outline-btn t-primary-btn w-full min-h-[44px] px-4 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
+                  大会管理メニュー（QR・代理追加・設定）
+                </button>
+              </div>
             </div>
 
-            ${
-              playerList.length === 0
-                ? `<div class="py-10 px-5 text-center text-xs text-[#86868b]">まだ参加者がいません。最初の1人目を登録しましょう。</div>`
-                : `<div class="divide-y divide-black/[0.06]">
-                    ${playerList
-                      .map(([pid, p], idx) => {
-                        const isMe = pid === state.myPlayerId;
-                        return `
-                        <button type="button" data-switch-pid="${pid}"
-                          class="w-full min-h-[52px] px-5 py-3 text-left flex items-center justify-between gap-3 transition ${
-                            isMe
-                              ? "bg-[#0071e3]/[0.06]"
-                              : "bg-white active:bg-[#f5f5f7]"
-                          }">
-                          <div class="flex items-center gap-3 min-w-0">
-                            <span class="w-6 h-6 rounded-full bg-[#f5f5f7] text-[#6e6e73] text-xs font-semibold flex items-center justify-center shrink-0 tabular-nums">
-                              ${idx + 1}
-                            </span>
-                            <span class="text-[15px] font-semibold truncate ${p.dropped ? "line-through text-[#86868b]" : "text-[#1d1d1f]"}">
-                              ${escapeHtml(p.name)}
-                            </span>
-                          </div>
-                          <div class="shrink-0">
-                            ${
-                              isMe
-                                ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#0071e3] text-white">あなた</span>`
-                                : `<span class="text-xs font-medium text-[#86868b]">切替</span>`
-                            }
-                          </div>
-                        </button>`;
-                      })
-                      .join("")}
-                  </div>`
-            }
-          </div>
+            <!-- 右カラム：参加者一覧（PC幅では2列グリッド） -->
+            <div class="space-y-4">
+              <div class="apple-card rounded-3xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-black/[0.06] flex items-center justify-between">
+                  <h2 class="text-sm font-bold text-[#1d1d1f]">参加者一覧</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-xs font-semibold tabular-nums">
+                    ${activeCount}名
+                  </span>
+                </div>
 
-          <!-- 下部控えめ配置：管理メニュー（誤タップ防止・輪郭くっきり） -->
-          <div class="pt-2 text-center">
-            <button id="open-admin-btn" type="button"
-              class="t-outline-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
-              大会管理メニュー（QR・代理追加・設定）
-            </button>
+                ${
+                  playerList.length === 0
+                    ? `<div class="py-10 px-5 text-center text-xs text-[#86868b]">まだ参加者がいません。最初の1人目を登録しましょう。</div>`
+                    : `<div class="divide-y divide-black/[0.06] lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-2.5 lg:p-4">
+                        ${playerList
+                          .map(([pid, p], idx) => {
+                            const isMe = pid === state.myPlayerId;
+                            return `
+                            <button type="button" data-switch-pid="${pid}"
+                              class="w-full min-h-[52px] px-5 lg:px-4 py-3 lg:rounded-2xl text-left flex items-center justify-between gap-3 transition ${
+                                isMe
+                                  ? "bg-[#0071e3]/[0.06] lg:border lg:border-[#0071e3]"
+                                  : "bg-white lg:bg-[#f5f5f7] active:bg-[#f5f5f7]"
+                              }">
+                              <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-6 h-6 rounded-full bg-[#f5f5f7] lg:bg-white text-[#6e6e73] text-xs font-semibold flex items-center justify-center shrink-0 tabular-nums">
+                                  ${idx + 1}
+                                </span>
+                                <span class="text-[15px] font-semibold truncate ${p.dropped ? "line-through text-[#86868b]" : "text-[#1d1d1f]"}">
+                                  ${escapeHtml(p.name)}
+                                </span>
+                              </div>
+                              <div class="shrink-0">
+                                ${
+                                  isMe
+                                    ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#0071e3] text-white">あなた</span>`
+                                    : `<span class="text-xs font-medium text-[#86868b]">切替</span>`
+                                }
+                              </div>
+                            </button>`;
+                          })
+                          .join("")}
+                      </div>`
+                }
+              </div>
+
+              <!-- スマホ用下部管理ボタン -->
+              <div class="lg:hidden pt-2 text-center">
+                <button type="button"
+                  class="js-open-admin-btn t-outline-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
+                  大会管理メニュー（QR・代理追加・設定）
+                </button>
+              </div>
+            </div>
           </div>
         </main>
 
-        <!-- 下部固定アクションバー -->
-        <div class="fixed bottom-0 inset-x-0 apple-glass border-t border-black/[0.06] p-4 z-30">
+        <!-- スマホ用下部固定アクションバー -->
+        <div class="lg:hidden fixed bottom-0 inset-x-0 apple-glass border-t border-black/[0.06] p-4 z-30">
           <div class="max-w-xl mx-auto">
-            <button id="start-round1-btn" type="button" ${activeCount < 2 ? "disabled" : ""}
-              class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl text-[15px] font-semibold transition-all ${
+            <button type="button" ${activeCount < 2 ? "disabled" : ""}
+              class="js-start-round1-btn t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl text-[15px] font-semibold transition-all ${
                 activeCount >= 2
                   ? "bg-[#0071e3] text-white active:scale-[0.98]"
                   : "bg-[#e8e8ed] text-[#86868b] cursor-not-allowed"
@@ -3192,14 +3760,20 @@
         </div>
       `;
 
-      document.getElementById("open-admin-btn").onclick = openAdminModal;
+      app.querySelectorAll(".js-open-admin-btn").forEach((btn) => {
+        btn.onclick = openAdminModal;
+      });
 
       const entryInput = document.getElementById("entry-name-input");
       const entryBtn = document.getElementById("entry-submit-btn");
       if (entryInput && entryBtn) {
-        entryBtn.onclick = () => registerPlayer(entryInput.value, true);
+        const submitEntry = () => registerPlayer(entryInput.value, true);
+        entryBtn.onclick = submitEntry;
         entryInput.onkeydown = (e) => {
-          if (e.key === "Enter") registerPlayer(entryInput.value, true);
+          if (isConfirmedEnter(e)) {
+            e.preventDefault();
+            submitEntry();
+          }
         };
       }
 
@@ -3216,18 +3790,22 @@
         btn.onclick = () => switchPerspective(btn.getAttribute("data-switch-pid"));
       });
 
-      const startBtn = document.getElementById("start-round1-btn");
-      if (startBtn && activeCount >= 2) {
-        startBtn.onclick = startFirstRound;
+      if (activeCount >= 2) {
+        app.querySelectorAll(".js-start-round1-btn").forEach((btn) => {
+          btn.onclick = startFirstRound;
+        });
       }
     }
 
     // -------------------------------------------------------------------------
-    // SCR-04: 対戦中画面（1画面スクロール完結）
+    // SCR-04: 対戦中画面（スマホ1列 / PC 2カラム Apple & Google 2種切替・BO3・コイントス対応）
     // -------------------------------------------------------------------------
     function renderScr04Playing(app) {
       const t = state.tournament;
       const roundNo = t.currentRound || 1;
+      const isBo3 = (t.matchFormat || "bo1") === "bo3";
+      const isCoinMode = (t.firstTurnMode || "janken") === "coin";
+      const pcLayout = getCurrentPcLayout(); // "apple" | "google"
 
       // 新しい回戦へ進んだら閲覧タブも自動で最新回戦へ追従
       if (state.lastKnownRoundNo !== roundNo) {
@@ -3253,6 +3831,11 @@
       const timerInfo = getTimerDisplayInfo(t.timer, t.durationMin);
       const isAudioHost = isAudioHostForTimer(t.timer) && timerInfo.isRunning;
       const standings = calculateStandings(t);
+
+      // コイントスモード時の準備完了ゲート判定
+      const readySummary = getReadySummary(t);
+      const isTimerFresh = !t.timer || !t.timer.status || t.timer.status === "stopped";
+      const isStartBlockedByReady = readySummary.enabled && isTimerFresh && !readySummary.allReady;
 
       // 自分の現在の卓を探す
       const myMatch = state.myPlayerId
@@ -3286,47 +3869,186 @@
       const pastRoundTabs = [];
       for (let r = 1; r <= roundNo; r++) pastRoundTabs.push(r);
 
-      app.innerHTML = `
-        <!-- 最上部固定バー：同期タイマー -->
-        <header class="sticky top-0 z-30 apple-glass border-b border-black/[0.06] px-4 py-3 space-y-2">
-          <div class="flex items-center justify-between gap-3">
+      const startBtnLabel = timerInfo.isRunning
+        ? "一時停止"
+        : isStartBlockedByReady
+        ? `準備待ち (${readySummary.readyCount}/${readySummary.totalCount})`
+        : timerInfo.remainingMs < t.durationMin * 60 * 1000
+        ? "再開"
+        : "開始";
+
+      const timerStartBtnClass = timerInfo.isRunning
+        ? "t-pause-btn"
+        : isStartBlockedByReady
+        ? "bg-[#e8e8ed] text-[#86868b] cursor-not-allowed"
+        : "bg-[#0071e3] text-white";
+
+      const timerBadgeClass = timerInfo.isCountdown
+        ? "bg-[#0071e3] text-white"
+        : timerInfo.isExpired
+        ? "bg-[#ff3b30] text-white animate-pulse"
+        : timerInfo.isRunning
+        ? "bg-[#0071e3]/10 text-[#0071e3]"
+        : "bg-black/[0.06] text-[#6e6e73]";
+
+      const timerBadgeText = timerInfo.isCountdown
+        ? "開始カウント"
+        : timerInfo.isExpired
+        ? "時間終了"
+        : timerInfo.isRunning
+        ? "進行中"
+        : "停止中";
+
+      const timerClockClass = timerInfo.isCountdown
+        ? "text-[#0071e3]"
+        : timerInfo.isExpired
+        ? "text-[#ff3b30]"
+        : "text-[#1d1d1f]";
+
+      const timerClockText = timerInfo.isCountdown ? `あと ${timerInfo.countdownSec}` : timerInfo.text;
+
+      // 進行セクション（全卓入力完了時）
+      const progressSectionHtml = allCompleted
+        ? `
+          <section class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
+            <div class="text-center space-y-1">
+              <span class="text-xs font-semibold text-[#248a3d] block">
+                ${isSwissWinnerDecided ? "全勝者が決まりました（終了がおすすめです）" : "すべての卓の結果が入力されました"}
+              </span>
+              ${
+                t.format === "swiss" && !isSwissWinnerDecided
+                  ? `<span class="text-xs text-[#6e6e73] block tabular-nums">全勝者 ${undefeatedCount}名 • 終了まであと目安 ${swissRemainingEst}戦</span>`
+                  : ""
+              }
+            </div>
+
+            ${
+              isSwissWinnerDecided
+                ? `
+                <button type="button"
+                  class="js-finish-tournament-btn t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
+                  大会を終了して最終結果へ
+                </button>
+                <button type="button"
+                  class="js-next-round-btn t-outline-btn t-primary-btn w-full min-h-[48px] py-3 px-5 rounded-2xl text-sm font-semibold active:scale-[0.98] transition-all">
+                  第${roundNo + 1}回戦を続ける
+                </button>
+              `
+                : `
+                ${
+                  !isFinalRound
+                    ? `<button type="button"
+                        class="js-next-round-btn t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
+                        第${roundNo + 1}回戦へ進む
+                      </button>`
+                    : ""
+                }
+                <button type="button"
+                  class="js-finish-tournament-btn t-primary-btn w-full min-h-[48px] py-3 px-5 rounded-2xl ${
+                    isFinalRound
+                      ? "bg-[#1d1d1f] text-white text-[15px]"
+                      : "t-outline-btn text-sm"
+                  } font-semibold active:scale-[0.98] transition-all">
+                  大会を終了して最終結果へ
+                </button>
+              `
+            }
+          </section>
+        `
+        : renderCollapsibleHint("hint_scr04_wait", "全卓の結果が入力されると、ここに「次の回戦へ進む」や「大会を終了」ボタンが表示されます。", "text-center");
+
+      // コイントスモード時の準備状況バナー（タイマー開始前・またはタイマーなし時）
+      const readyBannerHtml =
+        readySummary.enabled && isTimerFresh
+          ? `
+          <div class="apple-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3 ${
+            readySummary.allReady ? "ring-1 ring-[#0071e3]/30" : ""
+          }">
+            <div class="min-w-0">
+              <span class="text-xs font-bold ${readySummary.allReady ? "text-[#248a3d]" : "text-[#1d1d1f]"} block">
+                ${readySummary.allReady ? "全卓の準備が完了しました！開始ボタンを押せます" : "コイントス・準備完了の待機中"}
+              </span>
+              <span class="text-xs text-[#6e6e73] tabular-nums">
+                準備完了：${readySummary.readyCount} / ${readySummary.totalCount} 卓
+              </span>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums shrink-0 ${
+              readySummary.allReady ? "bg-[#0071e3] text-white" : "bg-[#f5f5f7] text-[#6e6e73]"
+            }">
+              ${readySummary.allReady ? "準備OK" : `あと${readySummary.totalCount - readySummary.readyCount}卓`}
+            </span>
+          </div>
+        `
+          : "";
+
+      // Google PC レイアウト時の右ペイン専用タイマーカード
+      const googlePcTimerCardHtml =
+        pcLayout === "google" && timerInfo.enabled
+          ? `
+          <section class="hidden lg:flex apple-card rounded-3xl p-5 items-center justify-between gap-3 ring-1 ring-[#0071e3]/20">
             <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-[#6e6e73]">対戦タイマー</span>
+                <span class="js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full ${timerBadgeClass}">
+                  ${timerBadgeText}
+                </span>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span class="js-sync-timer-clock text-3xl font-bold tabular-nums tracking-tight leading-none ${timerClockClass}">
+                  ${timerClockText}
+                </span>
+                ${
+                  isAudioHost
+                    ? `<button type="button"
+                        class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                          state.audioMuted ? "bg-black/[0.06] text-[#6e6e73]" : "bg-[#0071e3]/10 text-[#0071e3]"
+                        }">
+                        ${state.audioMuted ? "消音中" : "音声ON"}
+                      </button>`
+                    : ""
+                }
+              </div>
+            </div>
+            <button type="button" ${isStartBlockedByReady ? "disabled" : ""}
+              class="js-timer-toggle-btn t-primary-btn min-h-[48px] min-w-[108px] px-5 py-3 rounded-2xl text-sm font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${timerStartBtnClass}">
+              ${startBtnLabel}
+            </button>
+          </section>
+        `
+          : "";
+
+      app.innerHTML = `
+        <!-- 最上部固定バー：スマホは全共通 / PC時はApple(タイマー中央集約) or Google(スリムヘッダー) -->
+        <header class="sticky top-0 z-30 apple-glass border-b border-black/[0.06] px-4 lg:px-6 py-3">
+          <div class="max-w-xl lg:max-w-[1140px] mx-auto flex items-center justify-between gap-3">
+            <!-- 左側：スマホはラウンド+タイマー / PCはタイトル+ラウンド -->
+            <div class="min-w-0 space-y-1 ${pcLayout === "apple" ? "lg:flex lg:items-center lg:gap-3 lg:space-y-0" : "lg:flex lg:items-center lg:gap-3 lg:space-y-0"}">
               <div class="flex items-center gap-2 flex-wrap">
-                <img src="./icon-192.png" alt="ちょい卓" class="w-6 h-6 rounded-[6px] shrink-0" />
+                <img src="./icon-192.png" alt="ちょい卓" class="w-6 h-6 lg:w-8 lg:h-8 rounded-[6px] lg:rounded-lg shrink-0" />
+                <span class="hidden lg:inline text-sm font-bold tracking-tight text-[#1d1d1f] truncate max-w-[220px]">${escapeHtml(t.title)}</span>
                 <span class="px-2.5 py-0.5 rounded-full bg-[#1d1d1f] text-white text-xs font-semibold shrink-0 tabular-nums">
                   ${roundBadgeText}
                 </span>
+                ${isBo3 ? `<span class="px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold shrink-0">BO3</span>` : ""}
                 ${
                   timerInfo.enabled
-                    ? `<span id="sync-timer-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                        timerInfo.isCountdown
-                          ? "bg-[#0071e3] text-white"
-                          : timerInfo.isExpired
-                          ? "bg-[#ff3b30] text-white animate-pulse"
-                          : timerInfo.isRunning
-                          ? "bg-[#0071e3]/10 text-[#0071e3]"
-                          : "bg-black/[0.06] text-[#6e6e73]"
-                      }">
-                        ${timerInfo.isCountdown ? "開始カウント" : timerInfo.isExpired ? "時間終了" : timerInfo.isRunning ? "進行中" : "停止中"}
+                    ? `<span class="js-sync-timer-badge ${pcLayout === "google" ? "lg:hidden" : "lg:hidden"} text-xs font-semibold px-2.5 py-0.5 rounded-full ${timerBadgeClass}">
+                        ${timerBadgeText}
                       </span>`
                     : ""
                 }
               </div>
+
+              <!-- スマホ用タイマー表示（Google PC時はPCで非表示、Apple PC時は右へ移すため非表示） -->
               ${
                 timerInfo.enabled
                   ? `
-                  <div class="flex items-baseline gap-2.5">
-                    <span id="sync-timer-clock" class="text-3xl font-bold tabular-nums tracking-tight leading-none ${
-                      timerInfo.isCountdown
-                        ? "text-[#0071e3]"
-                        : timerInfo.isExpired
-                        ? "text-[#ff3b30]"
-                        : "text-[#1d1d1f]"
-                    }">${timerInfo.isCountdown ? `あと ${timerInfo.countdownSec}` : timerInfo.text}</span>
+                  <div class="flex items-baseline gap-2.5 lg:hidden">
+                    <span class="js-sync-timer-clock text-3xl font-bold tabular-nums tracking-tight leading-none ${timerClockClass}">${timerClockText}</span>
                     ${
                       isAudioHost
-                        ? `<button id="audio-mute-btn" type="button"
-                            class="px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                        ? `<button type="button"
+                            class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold transition ${
                               state.audioMuted
                                 ? "bg-black/[0.06] text-[#6e6e73]"
                                 : "bg-[#0071e3]/10 text-[#0071e3]"
@@ -3337,157 +4059,146 @@
                     }
                   </div>
                 `
-                  : `<span class="text-base font-bold tracking-tight text-[#1d1d1f] truncate block">${escapeHtml(t.title)}</span>`
+                  : `<span class="lg:hidden text-base font-bold tracking-tight text-[#1d1d1f] truncate block">${escapeHtml(t.title)}</span>`
               }
             </div>
 
-            ${
-              timerInfo.enabled
-                ? `<button id="timer-toggle-btn" type="button"
-                    class="t-primary-btn min-h-[48px] min-w-[104px] px-5 py-3 rounded-2xl text-[15px] font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${
-                      timerInfo.isRunning
-                        ? "t-pause-btn"
-                        : "bg-[#0071e3] text-white"
-                    }">
-                    ${timerInfo.isRunning ? "一時停止" : timerInfo.remainingMs < t.durationMin * 60 * 1000 ? "再開" : "開始"}
-                  </button>`
-                : ""
-            }
+            <!-- 右側：スマホは開始ボタン / PC Appleはタイマー＋開始ボタン / PC Googleは管理ボタン -->
+            <div class="flex items-center gap-3 shrink-0">
+              ${
+                timerInfo.enabled
+                  ? `
+                  ${
+                    pcLayout === "apple"
+                      ? `
+                      <div class="hidden lg:flex items-center gap-2.5">
+                        <span class="js-sync-timer-clock text-2xl font-bold tabular-nums tracking-tight leading-none ${timerClockClass}">${timerClockText}</span>
+                        <span class="js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full ${timerBadgeClass}">${timerBadgeText}</span>
+                        ${
+                          isAudioHost
+                            ? `<button type="button"
+                                class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                                  state.audioMuted ? "bg-black/[0.06] text-[#6e6e73]" : "bg-[#0071e3]/10 text-[#0071e3]"
+                                }">
+                                ${state.audioMuted ? "消音中" : "音声ON"}
+                              </button>`
+                            : ""
+                        }
+                      </div>
+                    `
+                      : ""
+                  }
+                  <button type="button" ${isStartBlockedByReady ? "disabled" : ""}
+                    class="js-timer-toggle-btn t-primary-btn ${pcLayout === "google" ? "lg:hidden" : ""} min-h-[48px] lg:min-h-[42px] min-w-[104px] px-5 py-2.5 rounded-2xl text-[15px] lg:text-sm font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${timerStartBtnClass}">
+                    ${startBtnLabel}
+                  </button>
+                `
+                  : ""
+              }
+              ${
+                pcLayout === "google"
+                  ? `<button type="button" class="js-open-admin-btn hidden lg:inline-flex t-header-qr-btn min-h-[38px] px-4 items-center text-xs font-bold active:scale-[0.97] transition-all">管理メニュー</button>`
+                  : ""
+              }
+            </div>
           </div>
         </header>
 
-        <main class="p-4 space-y-5 flex-1 pb-12">
-          <!-- 上段：あなたの卓カード -->
-          ${renderMyMatchCard(myMatch, players, roundNo)}
+        <main class="w-full max-w-xl lg:max-w-[1140px] mx-auto p-4 lg:p-6 flex-1 pb-12">
+          <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-5 lg:gap-6 items-start">
+            <!-- 左メインカラム：準備状況バナー＋あなたの卓＋全卓対戦表 -->
+            <div class="space-y-5 min-w-0">
+              ${readyBannerHtml}
 
-          <!-- 中段：全卓の対戦表（過去回戦タブ付き） -->
-          <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3.5">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">全卓の対戦表</h2>
-              ${!isHintOpen("hint_scr04_table") ? `<button type="button" data-toggle-hint="hint_scr04_table" class="text-xs font-medium text-[#6e6e73] active:opacity-70 py-0.5">説明 ▾</button>` : ""}
-            </div>
-            ${isHintOpen("hint_scr04_table") ? renderCollapsibleHint("hint_scr04_table", "プレイヤー名をタップすると表示視点を切り替えられます。ボタンからどの卓の結果も入力・修正できます。") : ""}
+              <!-- あなたの卓カード -->
+              ${renderMyMatchCard(myMatch, players, roundNo, isBo3, isCoinMode)}
 
-            ${
-              pastRoundTabs.length > 1
-                ? `
-                <div class="flex gap-1.5 overflow-x-auto pb-1">
-                  ${pastRoundTabs
-                    .map(
-                      (r) => `
-                    <button type="button" data-view-round="${r}"
-                      class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${
-                        r === viewingRoundNo
-                          ? "bg-[#1d1d1f] text-white"
-                          : "bg-[#f5f5f7] text-[#6e6e73] active:bg-[#e8e8ed]"
-                      }">
-                      第${r}回戦${r === roundNo ? "（現在）" : ""}
-                    </button>`
-                    )
-                    .join("")}
+              <!-- 全卓の対戦表（過去回戦タブ付き・PC幅2列グリッド） -->
+              <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">全卓の対戦表（${viewingMatches.length}卓）</h2>
+                  ${!isHintOpen("hint_scr04_table") ? `<button type="button" data-toggle-hint="hint_scr04_table" class="text-xs font-medium text-[#6e6e73] active:opacity-70 py-0.5">説明 ▾</button>` : ""}
                 </div>
-              `
-                : ""
-            }
-
-            ${
-              viewingRoundNo !== roundNo
-                ? `<div class="px-3.5 py-2 rounded-xl bg-[#ff9f0a]/10 text-[#b25000] text-xs font-medium">
-                    第${viewingRoundNo}回戦の記録を表示中（ボタンで結果を修正できます）
-                  </div>`
-                : ""
-            }
-
-            <div class="space-y-3">
-              ${viewingMatches.map((m) => renderMatchRow(m, players, viewingRoundNo)).join("")}
-            </div>
-          </section>
-
-          <!-- 下段：暫定順位表 -->
-          <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3">
-            <div class="flex items-baseline justify-between gap-2">
-              <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">現在の順位表</h2>
-              <span class="text-xs font-medium text-[#6e6e73]">${formatLabel(t.format)}</span>
-            </div>
-            ${renderStandingsTable(standings)}
-          </section>
-
-          <!-- 最下部：進行ボタン（全卓入力完了で表示） -->
-          ${
-            allCompleted
-              ? `
-              <section class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
-                <div class="text-center space-y-1">
-                  <span class="text-xs font-semibold text-[#248a3d] block">
-                    ${isSwissWinnerDecided ? "全勝者が決まりました（終了がおすすめです）" : "すべての卓の結果が入力されました"}
-                  </span>
-                  ${
-                    t.format === "swiss" && !isSwissWinnerDecided
-                      ? `<span class="text-xs text-[#6e6e73] block tabular-nums">全勝者 ${undefeatedCount}名 • 終了まであと目安 ${swissRemainingEst}戦</span>`
-                      : ""
-                  }
-                </div>
+                ${isHintOpen("hint_scr04_table") ? renderCollapsibleHint("hint_scr04_table", "プレイヤー名をタップすると表示視点を切り替えられます。ボタンからどの卓の結果も入力・修正できます。") : ""}
 
                 ${
-                  isSwissWinnerDecided
+                  pastRoundTabs.length > 1
                     ? `
-                    <button id="finish-tournament-btn" type="button"
-                      class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
-                      大会を終了して最終結果へ
-                    </button>
-                    <button id="next-round-btn" type="button"
-                      class="w-full min-h-[48px] py-3 px-5 rounded-2xl bg-[#f5f5f7] text-[#1d1d1f] text-sm font-semibold active:bg-[#e8e8ed] active:scale-[0.98] transition-all">
-                      第${roundNo + 1}回戦を続ける
-                    </button>
+                    <div class="flex gap-1.5 overflow-x-auto pb-1">
+                      ${pastRoundTabs
+                        .map(
+                          (r) => `
+                        <button type="button" data-view-round="${r}"
+                          class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${
+                            r === viewingRoundNo
+                              ? "bg-[#1d1d1f] text-white"
+                              : "t-choice-btn bg-[#f5f5f7] text-[#6e6e73]"
+                          }">
+                          第${r}回戦${r === roundNo ? "（現在）" : ""}
+                        </button>`
+                        )
+                        .join("")}
+                    </div>
                   `
-                    : `
-                    ${
-                      !isFinalRound
-                        ? `<button id="next-round-btn" type="button"
-                            class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
-                            第${roundNo + 1}回戦へ進む
-                          </button>`
-                        : ""
-                    }
-                    <button id="finish-tournament-btn" type="button"
-                      class="w-full min-h-[48px] py-3 px-5 rounded-2xl ${
-                        isFinalRound
-                          ? "bg-[#1d1d1f] text-white text-[15px]"
-                          : "bg-[#f5f5f7] text-[#1d1d1f] text-sm active:bg-[#e8e8ed]"
-                      } font-semibold active:scale-[0.98] transition-all">
-                      大会を終了して最終結果へ
-                    </button>
-                  `
+                    : ""
                 }
-              </section>
-            `
-              : renderCollapsibleHint("hint_scr04_wait", "全卓の結果が入力されると、ここに「次の回戦へ進む」や「大会を終了」ボタンが表示されます。", "text-center")
-          }
 
-          <!-- 最下部控えめ配置：管理メニュー（誤タップ防止・輪郭くっきり） -->
-          <div class="pt-3 text-center">
-            <button id="open-admin-btn" type="button"
-              class="t-outline-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
-              大会管理メニュー（QR・ドロップ・途中終了）
-            </button>
+                ${
+                  viewingRoundNo !== roundNo
+                    ? `<div class="px-3.5 py-2 rounded-xl bg-[#ff9f0a]/10 text-[#b25000] text-xs font-medium">
+                        第${viewingRoundNo}回戦の記録を表示中（ボタンで結果を修正できます）
+                      </div>`
+                    : ""
+                }
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  ${viewingMatches.map((m) => renderMatchRow(m, players, viewingRoundNo, isBo3, isCoinMode && viewingRoundNo === roundNo)).join("")}
+                </div>
+              </section>
+            </div>
+
+            <!-- 右カラム（PC時はスティッキー追従）：Googleタイマーカード＋暫定順位表＋進行＋管理 -->
+            <div class="space-y-5 lg:sticky lg:top-20">
+              ${googlePcTimerCardHtml}
+
+              <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3">
+                <div class="flex items-baseline justify-between gap-2">
+                  <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">現在の順位表</h2>
+                  <span class="text-xs font-medium text-[#6e6e73]">${formatLabel(t.format)} • ${matchFormatLabel(t.matchFormat)}</span>
+                </div>
+                ${renderStandingsTable(standings)}
+              </section>
+
+              ${progressSectionHtml}
+
+              <!-- 最下部控えめ配置：管理メニュー（誤タップ防止・輪郭くっきり） -->
+              <div class="pt-1 text-center">
+                <button type="button"
+                  class="js-open-admin-btn t-outline-btn t-primary-btn w-full lg:w-full min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
+                  大会管理メニュー（QR・設定・テーマ）
+                </button>
+              </div>
+            </div>
           </div>
         </main>
       `;
 
       // イベント登録
-      const timerBtn = document.getElementById("timer-toggle-btn");
-      if (timerBtn) timerBtn.onclick = toggleTimer;
+      app.querySelectorAll(".js-timer-toggle-btn").forEach((btn) => {
+        btn.onclick = toggleTimer;
+      });
 
-      const muteBtn = document.getElementById("audio-mute-btn");
-      if (muteBtn) {
-        muteBtn.onclick = () => {
+      app.querySelectorAll(".js-audio-mute-btn").forEach((btn) => {
+        btn.onclick = () => {
           state.audioMuted = !state.audioMuted;
           render();
           showToast(state.audioMuted ? "音声アナウンスを消音にしました" : "音声アナウンスをONにしました");
         };
-      }
+      });
 
-      document.getElementById("open-admin-btn").onclick = openAdminModal;
+      app.querySelectorAll(".js-open-admin-btn").forEach((btn) => {
+        btn.onclick = openAdminModal;
+      });
 
       // 過去回戦タブ切替
       app.querySelectorAll("[data-view-round]").forEach((btn) => {
@@ -3497,7 +4208,7 @@
         };
       });
 
-      // 自分の卓の3択ボタン
+      // BO1：自分の卓の3択ボタン
       app.querySelectorAll("[data-my-result]").forEach((btn) => {
         btn.onclick = () => {
           const mid = btn.getAttribute("data-mid");
@@ -3506,7 +4217,7 @@
         };
       });
 
-      // 全卓リスト内の結果入力ボタン（表示中の回戦に対して記録）
+      // BO1：全卓リスト内の結果入力ボタン
       app.querySelectorAll("[data-match-result]").forEach((btn) => {
         btn.onclick = () => {
           const rNo = Number(btn.getAttribute("data-round")) || viewingRoundNo;
@@ -3516,19 +4227,143 @@
         };
       });
 
-      // 全卓リスト内のプレイヤー名タップ（視点切替）
+      // BO3：星取りスコア操作ボタン（自分の卓・全卓共通）
+      app.querySelectorAll("[data-bo3-action]").forEach((btn) => {
+        btn.onclick = () => {
+          const rNo = Number(btn.getAttribute("data-round")) || roundNo;
+          const mid = btn.getAttribute("data-mid");
+          const action = btn.getAttribute("data-bo3-action");
+          recordBo3Score(rNo, mid, action);
+        };
+      });
+
+      // コイントス・先攻選択・卓準備完了ボタン
+      app.querySelectorAll("[data-coin-toss]").forEach((btn) => {
+        btn.onclick = () => {
+          const rNo = Number(btn.getAttribute("data-round")) || roundNo;
+          const mid = btn.getAttribute("data-coin-toss");
+          tossCoinForMatch(rNo, mid);
+        };
+      });
+
+      app.querySelectorAll("[data-coin-choice]").forEach((btn) => {
+        btn.onclick = () => {
+          const rNo = Number(btn.getAttribute("data-round")) || roundNo;
+          const mid = btn.getAttribute("data-mid");
+          const choice = btn.getAttribute("data-coin-choice");
+          chooseFirstTurnForMatch(rNo, mid, choice);
+        };
+      });
+
+      app.querySelectorAll("[data-toggle-ready]").forEach((btn) => {
+        btn.onclick = () => {
+          const rNo = Number(btn.getAttribute("data-round")) || roundNo;
+          const mid = btn.getAttribute("data-toggle-ready");
+          toggleMatchReady(rNo, mid);
+        };
+      });
+
+      // プレイヤー名タップ（視点切替）
       app.querySelectorAll("[data-switch-pid]").forEach((btn) => {
         btn.onclick = () => switchPerspective(btn.getAttribute("data-switch-pid"));
       });
 
-      const nextRoundBtn = document.getElementById("next-round-btn");
-      if (nextRoundBtn) nextRoundBtn.onclick = () => advanceNextRound(false);
+      app.querySelectorAll(".js-next-round-btn").forEach((btn) => {
+        btn.onclick = () => advanceNextRound(false);
+      });
 
-      const finishBtn = document.getElementById("finish-tournament-btn");
-      if (finishBtn) finishBtn.onclick = () => finishTournament(false);
+      app.querySelectorAll(".js-finish-tournament-btn").forEach((btn) => {
+        btn.onclick = () => finishTournament(false);
+      });
     }
 
-    function renderMyMatchCard(myMatch, players, roundNo) {
+    // コイントス＆準備完了パネル（自分の卓カード用）
+    function renderCoinSectionForMyCard(myMatch, players, roundNo) {
+      const p1Name = players[myMatch.p1]?.name || "不明";
+      const p2Name = players[myMatch.p2]?.name || "不明";
+      const coin = myMatch.coin || null;
+      const isSpinning = state.spinningMatchId === myMatch.id;
+      const winnerName = coin?.winnerId ? (players[coin.winnerId]?.name || "不明") : "";
+      const isWinnerMe = coin?.winnerId === state.myPlayerId;
+      const firstPlayerName = coin?.firstPlayerId ? (players[coin.firstPlayerId]?.name || "不明") : "";
+      const secondPlayerId = coin?.firstPlayerId ? (coin.firstPlayerId === myMatch.p1 ? myMatch.p2 : myMatch.p1) : null;
+      const secondPlayerName = secondPlayerId ? (players[secondPlayerId]?.name || "不明") : "";
+
+      return `
+        <div class="rounded-2xl bg-[#f5f5f7] p-3.5 space-y-3 border border-black/[0.06]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#6e6e73]">先攻・後攻コイントス</span>
+            ${
+              myMatch.ready
+                ? `<span class="px-2.5 py-0.5 rounded-full bg-[#0071e3] text-white text-xs font-bold">準備完了</span>`
+                : `<span class="text-xs font-medium text-[#86868b]">準備前</span>`
+            }
+          </div>
+
+          ${
+            isSpinning
+              ? `
+              <div class="py-3 flex flex-col items-center gap-2">
+                <div class="w-12 h-12 rounded-full bg-[#0071e3] text-white flex items-center justify-center font-bold text-sm shadow-sm coin-spinning">表</div>
+                <span class="text-xs font-semibold text-[#6e6e73]">コインを振っています...</span>
+              </div>
+            `
+              : !coin || !coin.winnerId
+              ? `
+              <button type="button" data-round="${roundNo}" data-coin-toss="${myMatch.id}"
+                class="t-primary-btn w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-bold active:scale-[0.98] transition-all">
+                コインを振る（表が出た方が先攻・後攻を選択）
+              </button>
+            `
+              : !coin.firstPlayerId
+              ? `
+              <div class="space-y-2.5">
+                <div class="text-center">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-bold mb-1">表：${escapeHtml(winnerName)} さん</span>
+                  <div class="text-sm font-bold text-[#1d1d1f]">
+                    ${isWinnerMe ? "あなたが先攻・後攻を選んでください" : `${escapeHtml(winnerName)} さんが先攻・後攻を選択中`}
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-coin-choice="first"
+                    class="t-primary-btn min-h-[44px] py-2.5 px-3 rounded-xl bg-[#0071e3] text-white text-sm font-bold active:scale-[0.98] transition-all">
+                    ${isWinnerMe ? "先攻にする" : `${escapeHtml(winnerName)} 先攻`}
+                  </button>
+                  <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-coin-choice="second"
+                    class="t-outline-btn t-primary-btn min-h-[44px] py-2.5 px-3 rounded-xl text-sm font-bold active:scale-[0.98] transition-all">
+                    ${isWinnerMe ? "後攻にする" : `${escapeHtml(winnerName)} 後攻`}
+                  </button>
+                </div>
+              </div>
+            `
+              : `
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 text-xs bg-white rounded-xl px-3 py-2 border border-black/[0.06]">
+                  <div><span class="font-bold text-[#0071e3]">先攻</span> ${escapeHtml(firstPlayerName)}</div>
+                  <div><span class="font-bold text-[#6e6e73]">後攻</span> ${escapeHtml(secondPlayerName)}</div>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" data-round="${roundNo}" data-toggle-ready="${myMatch.id}"
+                    class="t-primary-btn flex-1 min-h-[44px] py-2.5 px-4 rounded-xl text-sm font-bold active:scale-[0.98] transition-all ${
+                      myMatch.ready
+                        ? "bg-[#1d1d1f] text-white"
+                        : "bg-[#0071e3] text-white"
+                    }">
+                    ${myMatch.ready ? "✓ 準備完了（タップで解除）" : "この卓の準備完了"}
+                  </button>
+                  <button type="button" data-round="${roundNo}" data-coin-toss="${myMatch.id}"
+                    class="t-outline-btn min-h-[44px] px-3 rounded-xl text-xs font-semibold active:scale-[0.98] shrink-0 transition-all">
+                    再トス
+                  </button>
+                </div>
+              </div>
+            `
+          }
+        </div>
+      `;
+    }
+
+    function renderMyMatchCard(myMatch, players, roundNo, isBo3 = false, isCoinMode = false) {
       if (!state.myPlayerId || !players[state.myPlayerId]) {
         return `
           <div class="apple-card rounded-3xl px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
@@ -3564,10 +4399,95 @@
       const isP1 = myMatch.p1 === state.myPlayerId;
       const oppId = isP1 ? myMatch.p2 : myMatch.p1;
       const oppName = players[oppId] ? players[oppId].name : "不明";
+      const cur = myMatch.result;
+
+      const coinBlock = isCoinMode ? renderCoinSectionForMyCard(myMatch, players, roundNo) : "";
+
+      if (isBo3) {
+        const myWins = Number(isP1 ? (myMatch.p1Wins || 0) : (myMatch.p2Wins || 0));
+        const oppWins = Number(isP1 ? (myMatch.p2Wins || 0) : (myMatch.p1Wins || 0));
+        const myPlusAction = isP1 ? "p1_plus" : "p2_plus";
+        const oppPlusAction = isP1 ? "p2_plus" : "p1_plus";
+        const isDl = cur === "double_loss";
+        const dots = (cnt, activeClass) =>
+          [0, 1]
+            .map((i) => `<span class="w-3.5 h-3.5 rounded-full inline-block ${i < cnt ? activeClass : "bg-[#e8e8ed]"}"></span>`)
+            .join("");
+
+        const statusLabel = isDl
+          ? "両敗で確定"
+          : myWins >= 2
+          ? "あなたの勝ち（確定）"
+          : oppWins >= 2
+          ? `${oppName}さんの勝ち（確定）`
+          : `対戦中（${myWins} - ${oppWins}）`;
+
+        return `
+          <section class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/25 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-[#0071e3] text-white text-xs font-semibold tabular-nums">
+                  第${myMatch.tableNo}番卓 • BO3
+                </span>
+                <span class="text-xs font-semibold ${isDl ? "text-[#1d1d1f]" : myWins >= 2 ? "text-[#0071e3]" : oppWins >= 2 ? "text-[#ff3b30]" : "text-[#6e6e73]"}">
+                  ${escapeHtml(statusLabel)}
+                </span>
+              </div>
+              <span class="text-xs font-medium text-[#6e6e73] truncate hidden sm:inline">あなた：${escapeHtml(me.name)}</span>
+            </div>
+
+            ${coinBlock}
+
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1">
+              <div class="text-center space-y-1.5">
+                <span class="text-xs text-[#6e6e73] font-medium block">あなた</span>
+                <span class="text-base font-bold text-[#1d1d1f] block truncate">${escapeHtml(me.name)}</span>
+                <div class="flex justify-center gap-1.5">${dots(myWins, "bg-[#0071e3]")}</div>
+                <span class="text-2xl font-bold tabular-nums text-[#1d1d1f] block">${myWins}</span>
+              </div>
+              <span class="text-lg font-bold text-[#86868b]">-</span>
+              <div class="text-center space-y-1.5">
+                <span class="text-xs text-[#6e6e73] font-medium block">対戦相手</span>
+                <span class="text-base font-bold text-[#1d1d1f] block truncate">${escapeHtml(oppName)}</span>
+                <div class="flex justify-center gap-1.5">${dots(oppWins, "bg-[#ff3b30]")}</div>
+                <span class="text-2xl font-bold tabular-nums text-[#1d1d1f] block">${oppWins}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="${myPlusAction}"
+                class="t-primary-btn min-h-[48px] py-3 px-3 rounded-2xl text-sm font-bold active:scale-[0.97] transition-all ${
+                  myWins >= 2 ? "bg-[#0071e3] text-white" : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                }">
+                ${escapeHtml(me.name)} 1勝 +
+              </button>
+              <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="${oppPlusAction}"
+                class="t-primary-btn min-h-[48px] py-3 px-3 rounded-2xl text-sm font-bold active:scale-[0.97] transition-all ${
+                  oppWins >= 2 ? "bg-[#ff3b30] text-white" : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                }">
+                ${escapeHtml(oppName)} 1勝 +
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="double_loss"
+                class="t-primary-btn flex-1 min-h-[40px] py-2 px-3 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
+                  isDl ? "bg-[#1d1d1f] text-white" : "t-choice-btn bg-[#f5f5f7] text-[#6e6e73]"
+                }">
+                時間切れ・両敗
+              </button>
+              <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="reset"
+                class="t-outline-btn t-primary-btn min-h-[40px] py-2 px-3.5 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all">
+                スコア戻す
+              </button>
+            </div>
+            ${renderCollapsibleHint("hint_scr04_bo3", "1勝ごとに＋を押すと、2勝になった時点で自動的にマッチ勝利が確定します。", "text-center")}
+          </section>
+        `;
+      }
 
       const winResult = isP1 ? "p1" : "p2";
       const loseResult = isP1 ? "p2" : "p1";
-      const cur = myMatch.result;
 
       return `
         <section class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/25 space-y-4">
@@ -3578,43 +4498,47 @@
             <span class="text-xs font-medium text-[#6e6e73] truncate">あなた：${escapeHtml(me.name)}</span>
           </div>
 
-          <div class="text-center py-1">
-            <span class="text-xs font-medium text-[#6e6e73] block">対戦相手</span>
-            <span class="text-2xl font-bold tracking-tight text-[#1d1d1f] mt-0.5 block">${escapeHtml(oppName)} さん</span>
-          </div>
+          ${coinBlock}
 
-          <div class="grid grid-cols-3 gap-2.5 pt-1">
-            <button type="button" data-mid="${myMatch.id}" data-my-result="${winResult}"
-              class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
-                cur === winResult
-                  ? "bg-[#0071e3] text-white shadow-xs"
-                  : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
-              }">
-              勝ち
-            </button>
-            <button type="button" data-mid="${myMatch.id}" data-my-result="${loseResult}"
-              class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
-                cur === loseResult
-                  ? "bg-[#ff3b30] text-white shadow-xs"
-                  : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
-              }">
-              負け
-            </button>
-            <button type="button" data-mid="${myMatch.id}" data-my-result="double_loss"
-              class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
-                cur === "double_loss"
-                  ? "bg-[#1d1d1f] text-white shadow-xs"
-                  : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
-              }">
-              両敗
-            </button>
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="text-center lg:text-left py-1">
+              <span class="text-xs font-medium text-[#6e6e73] block">対戦相手</span>
+              <span class="text-2xl font-bold tracking-tight text-[#1d1d1f] mt-0.5 block">${escapeHtml(oppName)} さん</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 lg:min-w-[280px]">
+              <button type="button" data-mid="${myMatch.id}" data-my-result="${winResult}"
+                class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
+                  cur === winResult
+                    ? "bg-[#0071e3] text-white shadow-xs"
+                    : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                }">
+                勝ち
+              </button>
+              <button type="button" data-mid="${myMatch.id}" data-my-result="${loseResult}"
+                class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
+                  cur === loseResult
+                    ? "bg-[#ff3b30] text-white shadow-xs"
+                    : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                }">
+                負け
+              </button>
+              <button type="button" data-mid="${myMatch.id}" data-my-result="double_loss"
+                class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
+                  cur === "double_loss"
+                    ? "bg-[#1d1d1f] text-white shadow-xs"
+                    : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                }">
+                両敗
+              </button>
+            </div>
           </div>
           ${renderCollapsibleHint("hint_scr04_cancel", "選択中のボタンをもう一度押すと未入力に戻せます。", "text-center")}
         </section>
       `;
     }
 
-    function renderMatchRow(m, players, roundNo) {
+    function renderMatchRow(m, players, roundNo, isBo3 = false, showCoinControls = false) {
       const p1Name = players[m.p1] ? players[m.p1].name : "不明";
       if (m.p2 === "BYE" || m.result === "bye") {
         return `
@@ -3632,6 +4556,46 @@
 
       const p2Name = players[m.p2] ? players[m.p2].name : "不明";
       const isMyTable = m.p1 === state.myPlayerId || m.p2 === state.myPlayerId;
+      const p1Wins = Number(m.p1Wins || 0);
+      const p2Wins = Number(m.p2Wins || 0);
+
+      // 全卓一覧用の簡易コイントス・準備完了バー（代理操作にも対応）
+      const coin = m.coin || null;
+      const firstPlayerName = coin?.firstPlayerId ? (players[coin.firstPlayerId]?.name || "") : "";
+      const coinRowHtml = showCoinControls
+        ? `
+        <div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
+          <div class="text-[#6e6e73] truncate">
+            ${
+              firstPlayerName
+                ? `先攻: <span class="font-semibold text-[#1d1d1f]">${escapeHtml(firstPlayerName)}</span>`
+                : coin?.winnerId
+                ? `表: ${escapeHtml(players[coin.winnerId]?.name || "")}（選択中）`
+                : "コイン未実施"
+            }
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${
+              !coin || !coin.winnerId
+                ? `<button type="button" data-round="${roundNo}" data-coin-toss="${m.id}"
+                    class="t-choice-btn px-2.5 py-1 rounded-full bg-white text-xs font-semibold text-[#0071e3]">コイン</button>`
+                : !coin.firstPlayerId
+                ? `<button type="button" data-round="${roundNo}" data-mid="${m.id}" data-coin-choice="first"
+                    class="t-choice-btn px-2 py-1 rounded-full bg-white text-[11px] font-semibold text-[#0071e3]">先攻</button>
+                   <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-coin-choice="second"
+                    class="t-choice-btn px-2 py-1 rounded-full bg-white text-[11px] font-semibold text-[#6e6e73]">後攻</button>`
+                : ""
+            }
+            <button type="button" data-round="${roundNo}" data-toggle-ready="${m.id}"
+              class="px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                m.ready ? "bg-[#0071e3] text-white" : "t-choice-btn bg-white text-[#6e6e73]"
+              }">
+              ${m.ready ? "✓ 準備済" : "準備完了"}
+            </button>
+          </div>
+        </div>
+      `
+        : "";
 
       return `
         <div class="p-3.5 rounded-2xl transition ${
@@ -3639,10 +4603,10 @@
         } space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold text-[#6e6e73] tabular-nums">${m.tableNo}番卓</span>
-            <span class="text-xs font-semibold ${
+            <span class="text-xs font-semibold tabular-nums ${
               m.result ? "text-[#248a3d]" : "text-[#b25000]"
             }">
-              ${m.result ? "入力済" : "対戦中"}
+              ${m.result ? (isBo3 && m.result !== "double_loss" ? `確定 (${p1Wins}-${p2Wins})` : "入力済") : (isBo3 && (p1Wins > 0 || p2Wins > 0) ? `進行中 (${p1Wins}-${p2Wins})` : "対戦中")}
             </span>
           </div>
 
@@ -3653,7 +4617,7 @@
               }">
               ${m.result === "p1" ? "● " : ""}${escapeHtml(p1Name)}
             </button>
-            <span class="text-xs font-medium text-[#86868b]">vs</span>
+            <span class="text-xs font-medium text-[#86868b] tabular-nums">${isBo3 ? `${p1Wins} - ${p2Wins}` : "vs"}</span>
             <button type="button" data-switch-pid="${m.p2}"
               class="text-right text-[15px] font-semibold truncate ${
                 m.result === "p2" ? "text-[#0071e3]" : "text-[#1d1d1f]"
@@ -3662,32 +4626,61 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-0.5">
-            <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p1"
-              class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
-                m.result === "p1"
-                  ? "bg-[#0071e3] text-white"
-                  : "t-choice-btn bg-white text-[#1d1d1f]"
-              }">
-              ${escapeHtml(p1Name)} 勝
-            </button>
-            <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="double_loss"
-              class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
-                m.result === "double_loss"
-                  ? "bg-[#1d1d1f] text-white"
-                  : "t-choice-btn bg-white text-[#1d1d1f]"
-              }">
-              両敗
-            </button>
-            <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p2"
-              class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
-                m.result === "p2"
-                  ? "bg-[#0071e3] text-white"
-                  : "t-choice-btn bg-white text-[#1d1d1f]"
-              }">
-              ${escapeHtml(p2Name)} 勝
-            </button>
-          </div>
+          ${coinRowHtml}
+
+          ${
+            isBo3
+              ? `
+              <div class="grid grid-cols-3 gap-2 pt-0.5">
+                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="p1_plus"
+                  class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
+                    m.result === "p1" ? "bg-[#0071e3] text-white" : "t-choice-btn bg-white text-[#1d1d1f]"
+                  }">
+                  ${escapeHtml(p1Name)} +1
+                </button>
+                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="double_loss"
+                  class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
+                    m.result === "double_loss" ? "bg-[#1d1d1f] text-white" : "t-choice-btn bg-white text-[#1d1d1f]"
+                  }">
+                  両敗
+                </button>
+                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="p2_plus"
+                  class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
+                    m.result === "p2" ? "bg-[#0071e3] text-white" : "t-choice-btn bg-white text-[#1d1d1f]"
+                  }">
+                  ${escapeHtml(p2Name)} +1
+                </button>
+              </div>
+            `
+              : `
+              <div class="grid grid-cols-3 gap-2 pt-0.5">
+                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p1"
+                  class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
+                    m.result === "p1"
+                      ? "bg-[#0071e3] text-white"
+                      : "t-choice-btn bg-white text-[#1d1d1f]"
+                  }">
+                  ${escapeHtml(p1Name)} 勝
+                </button>
+                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="double_loss"
+                  class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
+                    m.result === "double_loss"
+                      ? "bg-[#1d1d1f] text-white"
+                      : "t-choice-btn bg-white text-[#1d1d1f]"
+                  }">
+                  両敗
+                </button>
+                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p2"
+                  class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
+                    m.result === "p2"
+                      ? "bg-[#0071e3] text-white"
+                      : "t-choice-btn bg-white text-[#1d1d1f]"
+                  }">
+                  ${escapeHtml(p2Name)} 勝
+                </button>
+              </div>
+            `
+          }
         </div>
       `;
     }
@@ -3744,16 +4737,16 @@
       const standings = calculateStandings(t);
 
       app.innerHTML = `
-        <header class="px-5 pt-8 pb-4 text-center">
+        <header class="w-full max-w-xl lg:max-w-2xl mx-auto px-5 pt-8 pb-4 text-center">
           <img src="./icon-192.png" alt="ちょい卓" class="w-11 h-11 rounded-[11px] shadow-xs mx-auto mb-3" />
           <span class="inline-block px-3.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold mb-2">
             最終結果
           </span>
           <h1 class="text-2xl font-bold tracking-tight text-[#1d1d1f]">${escapeHtml(t.title)}</h1>
-          <p class="text-xs text-[#6e6e73] mt-1 font-medium">${escapeHtml(state.shopName || "")} • ${formatLabel(t.format)}</p>
+          <p class="text-xs text-[#6e6e73] mt-1 font-medium">${escapeHtml(state.shopName || "")} • ${formatLabel(t.format)} • ${matchFormatLabel(t.matchFormat)}</p>
         </header>
 
-        <main class="px-4 pb-10 space-y-5 flex-1">
+        <main class="w-full max-w-xl lg:max-w-2xl mx-auto px-4 pb-10 space-y-5 flex-1">
           <!-- 上位表彰カード -->
           <div class="space-y-2.5">
             ${standings
@@ -3900,6 +4893,26 @@
 
       state.shopUnsubscribe = unsubscribe;
     }
+
+    // Esc キーによるモーダル閉じの統一（確認モーダル → 名前編集キャンセル → 管理モーダル）
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (state.activeConfirmCancel) {
+        e.preventDefault();
+        state.activeConfirmCancel();
+        return;
+      }
+      const adminModal = document.getElementById("admin-modal");
+      if (adminModal && !adminModal.classList.contains("hidden")) {
+        e.preventDefault();
+        if (state.editingPlayerId) {
+          state.editingPlayerId = null;
+          renderAdminModalBody();
+        } else {
+          closeAdminModal();
+        }
+      }
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
