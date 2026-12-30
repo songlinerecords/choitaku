@@ -368,14 +368,14 @@
       border-radius: var(--t-btn-radius) !important;
     }
 
-    /* QRコード中央揃え用（ダークテーマでも読み取れるよう白背景維持） */
+    /* QRコード中央揃え用（ダークテーマでも読み取れるよう白背景維持・角は削らない） */
     #qrcode, #admin-qrcode {
       background-color: #ffffff !important;
     }
     #qrcode img, #qrcode canvas,
     #admin-qrcode img, #admin-qrcode canvas {
       margin: 0 auto;
-      border-radius: 0.75rem;
+      border-radius: 0;
     }
   </style>
 </head>
