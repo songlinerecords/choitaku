@@ -7,10 +7,11 @@
   このアプリは HTML/CSS/JS がこの1ファイルに完結しています（ビルド不要）。
   以下のキーワードをファイル内検索すると、好みの設定へすぐ改造できます。
 
+  0. 【カスタマイズ: バージョン】       … 画面最下部に表示するバージョン表記の変更
   1. 【カスタマイズ: テーマ・色】       … 配色の調整・独自カラーテーマの追加
   2. 【カスタマイズ: フォント】         … OS別フォント指定の変更
   3. 【カスタマイズ: Firebase接続】     … ご自身の Firebase プロジェクトへ接続先を変更
-  4. 【カスタマイズ: 大会デフォルト設定】… 初期大会名・制限時間・BO1/BO3・先攻決めの初期値
+  4. 【カスタマイズ: 大会デフォルト設定】… TCG種・公式大会名プリセット・制限時間・BO1/BO3・先攻決め
   5. 【カスタマイズ: 音声アナウンス】   … 残り10/5/3分・終了の通知タイミングや読み上げ文言
   6. 【カスタマイズ: 勝ち点・競技ルール】… 勝ち点（勝3/負0）・OMW%・ペアリングロジック
   7. 【カスタマイズ: 画面ごとの見た目】  … 全6画面（SCR-01〜SCR-06）のレイアウト変更
@@ -332,7 +333,11 @@
     header.apple-glass .bg-\[\#1d1d1f\] { background-color: var(--t-badge-bg) !important; color: var(--t-badge-fg) !important; }
     header.apple-glass .bg-black\/\[0\.06\] { background-color: var(--t-header-btn-bg) !important; color: var(--t-header-muted) !important; }
 
-    /* 全画面共通のテーマ変数追従 */
+    /*
+     * 全画面共通のテーマ変数追従（テーマ切替の仕組み）
+     * HTML内は標準の Apple ライト色（#0071e3 や #f5f5f7 など）で書いておき、
+     * 下のルールで各テーマの CSS 変数（--t-*）へ一括差し替えしています。
+     */
     .bg-\[\#f5f5f7\] { background-color: var(--t-sub) !important; }
     .bg-\[\#e8e8ed\] { background-color: var(--t-seg-bg) !important; }
     .bg-white, .bg-white\/95 { background-color: var(--t-card) !important; }
@@ -421,6 +426,9 @@
     </div>
   </div>
 
+  <!-- 全画面共通：最下部の控えめなバージョン表記（更新反映の確認用） -->
+  <footer id="app-version-footer" class="w-full py-3 text-center text-[11px] text-[#86868b] tabular-nums select-none"></footer>
+
   <!-- 共通確認モーダル（alert/confirm代替） -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-sm p-4">
     <div class="bg-white/95 backdrop-blur-xl w-full max-w-sm rounded-3xl shadow-2xl border border-black/[0.08] overflow-hidden">
@@ -469,11 +477,9 @@
       getDatabase,
       ref,
       set,
-      get,
       update,
       remove,
       onValue,
-      off,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
@@ -504,8 +510,33 @@
     }
 
     // =========================================================================
-    // 2. アプリケーション状態管理
+    // 2. アプリケーション状態管理・定数
     // =========================================================================
+    // 【カスタマイズ: バージョン】公開反映の確認用に画面最下部へ小さく表示
+    const APP_VERSION = "v1.4.0";
+
+    // 【カスタマイズ: 大会デフォルト設定】TCG種ごとの公式ショップ大会名プリセット
+    const LAST_TCG_STORAGE_KEY = "choitaku_last_tcg";
+    const TCG_PRESETS = [
+      { id: "pokemon", label: "ポケカ", events: ["ジムバトル", "トレーナーズリーグ", "エクストラバトル"] },
+      { id: "onepiece", label: "ワンピ", events: ["スタンダードバトル", "フラッグシップバトル", "交流会"] },
+      { id: "duema", label: "デュエマ", events: ["デュエマフェス", "ガチデュエバトル", "デュエマCS"] },
+      { id: "yugioh", label: "遊戯王", events: ["ランキングデュエル", "遊戯王の日", "デュエリストキングカップ"] },
+      { id: "mtg", label: "MTG", events: ["フライデー・ナイト・マジック", "スタンダード・ショーダウン", "ストアチャンピオンシップ"] },
+      { id: "other", label: "その他", events: ["ショップ大会", "フリー対戦会", "身内大会"] }
+    ];
+
+    function getSavedTcgId() {
+      try {
+        const saved = localStorage.getItem(LAST_TCG_STORAGE_KEY);
+        if (saved && TCG_PRESETS.some((t) => t.id === saved)) return saved;
+      } catch (e) {}
+      return "pokemon";
+    }
+
+    const initialTcgId = getSavedTcgId();
+    const initialTcgPreset = TCG_PRESETS.find((t) => t.id === initialTcgId) || TCG_PRESETS[0];
+
     const state = {
       shopId: null,
       shopName: null,
@@ -514,6 +545,11 @@
       myPlayerId: null,
       shopUnsubscribe: null,
       timerIntervalId: null,
+      // タイマー描画の差分キャッシュ（不要な毎フレームDOM更新・WakeLock呼び出しを抑止）
+      lastRenderedClockText: null,
+      lastRenderedClockState: null,
+      lastRenderedBadgeState: null,
+      lastWakeLockWanted: null,
       // 端末固有のセッションID（開始を押した人だけ音声担当にする判定用）
       clientId: null,
       audioMuted: false,
@@ -526,7 +562,10 @@
       // SCR-01用一時保持
       generatedShopUrl: "",
       // 【カスタマイズ: 大会デフォルト設定】SCR-02 大会作成フォームの初期値
+      draftTcgId: initialTcgId,
+      draftEventName: initialTcgPreset.events[0], // 大会種名 or "__custom__"
       draftTitle: "",
+      draftTitleCustomized: false,
       draftFormat: "swiss",         // "swiss" | "round_robin" | "tournament"
       draftMatchFormat: "bo1",      // "bo1" | "bo3"
       draftFirstTurnMode: "janken", // "janken" | "coin"
@@ -578,10 +617,49 @@
       return window.location.origin + window.location.pathname;
     }
 
-    // 【カスタマイズ: 大会デフォルト設定】デフォルトの大会名テンプレート
+    // 【カスタマイズ: 大会デフォルト設定】現在時刻を30分刻みで次の枠へ切り上げた「M/D H:MM〜」を返す
+    // 例：10:00〜10:29 → 10:30〜、10:30〜10:59 → 11:00〜
+    function getRoundedDateTimePrefix(baseDate = new Date()) {
+      const d = new Date(baseDate.getTime());
+      d.setSeconds(0, 0);
+      const mins = d.getMinutes();
+      if (mins < 30) {
+        d.setMinutes(30);
+      } else {
+        d.setMinutes(0);
+        d.setHours(d.getHours() + 1);
+      }
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      const hh = d.getHours();
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${m}/${day} ${hh}:${mm}〜`;
+    }
+
+    // 同日履歴から同じ大会種の実施回数を数え、次の連番（1, 2, 3...）を返す
+    function getNextEventSerial(eventName) {
+      if (!eventName || eventName === "__custom__") return 1;
+      const todayList = getTodayHistoryList();
+      const count = todayList.filter((h) => h && typeof h.title === "string" && h.title.includes(eventName)).length;
+      return count + 1;
+    }
+
+    // 選択中の大会種からデフォルト大会名を生成（例：「12/30 10:30〜 ジムバトル-1」）
+    function buildPresetTournamentTitle(eventName = state.draftEventName) {
+      const prefix = getRoundedDateTimePrefix();
+      if (!eventName || eventName === "__custom__") {
+        return `${prefix} `;
+      }
+      const serial = getNextEventSerial(eventName);
+      return `${prefix} ${eventName}-${serial}`;
+    }
+
     function getTodayDefaultTitle() {
-      const d = new Date();
-      return `${d.getMonth() + 1}/${d.getDate()} ジムバトル`;
+      const preset = TCG_PRESETS.find((t) => t.id === state.draftTcgId) || TCG_PRESETS[0];
+      const fallbackEvent = state.draftEventName && state.draftEventName !== "__custom__"
+        ? state.draftEventName
+        : preset.events[0];
+      return buildPresetTournamentTitle(fallbackEvent);
     }
 
     // 日本語IME変換確定のEnterを無視し、確定済みのEnter押下だけを検知
@@ -1057,8 +1135,18 @@
       });
     }
 
-    // クリップボードコピー（iFrame互換フォールバック付き）
+    // クリップボードコピー（Clipboard API 優先・非対応環境は execCommand フォールバック）
     function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("URLをコピーしました"))
+          .catch(() => fallbackCopyText(text));
+        return;
+      }
+      fallbackCopyText(text);
+    }
+
+    function fallbackCopyText(text) {
       const textarea = document.createElement("textarea");
       textarea.value = text;
       textarea.style.position = "fixed";
@@ -1608,6 +1696,9 @@
           players: {},
           rounds: {}
         });
+        // 次回新しい大会を作成するときに最新時刻・連番を再生成できるようリセット
+        state.draftTitle = "";
+        state.draftTitleCustomized = false;
         showToast("受付を開始しました！");
         return true;
       });
@@ -2267,6 +2358,8 @@
 
       closeAdminModal();
       saveMyPlayerId(state.shopId, null, null);
+      state.draftTitle = "";
+      state.draftTitleCustomized = false;
       await remove(ref(db, `shops/${state.shopId}/tournament`));
       showToast("大会データをリセットしました");
     }
@@ -2327,73 +2420,75 @@
     }
 
     async function toggleTimer() {
-      const t = state.tournament;
-      if (!t || !t.durationMin || t.durationMin <= 0) return;
-      const timer = t.timer || { status: "stopped", remainingMs: t.durationMin * 60 * 1000 };
+      return withSubmitLock(async () => {
+        const t = state.tournament;
+        if (!t || !t.durationMin || t.durationMin <= 0) return;
+        const timer = t.timer || { status: "stopped", remainingMs: t.durationMin * 60 * 1000 };
 
-      if (timer.status === "running" && timer.endTime) {
-        // 一時停止（カウントダウン中なら元の残り時間を保持）
-        const now = Date.now();
-        const rem =
-          timer.startTime && now < timer.startTime
-            ? (timer.remainingMs ?? t.durationMin * 60 * 1000)
-            : Math.max(0, timer.endTime - now);
-        await update(ref(db, `shops/${state.shopId}/tournament`), {
-          timer: {
-            status: "paused",
-            startTime: null,
-            endTime: null,
-            remainingMs: rem,
-            audioHostId: null,
-            sessionId: null
-          },
-          updatedAt: Date.now()
-        });
-      } else {
-        // コイントスモード時は全卓準備完了まで初回開始をブロック
-        const isFreshStart = !timer.status || timer.status === "stopped";
-        const readySummary = getReadySummary(t);
-        if (isFreshStart && readySummary.enabled && !readySummary.allReady) {
-          showToast(`全卓の準備完了待ちです（${readySummary.readyCount}/${readySummary.totalCount}卓）`);
-          return;
+        if (timer.status === "running" && timer.endTime) {
+          // 一時停止（カウントダウン中なら元の残り時間を保持）
+          const now = Date.now();
+          const rem =
+            timer.startTime && now < timer.startTime
+              ? (timer.remainingMs ?? t.durationMin * 60 * 1000)
+              : Math.max(0, timer.endTime - now);
+          await update(ref(db, `shops/${state.shopId}/tournament`), {
+            timer: {
+              status: "paused",
+              startTime: null,
+              endTime: null,
+              remainingMs: rem,
+              audioHostId: null,
+              sessionId: null
+            },
+            updatedAt: Date.now()
+          });
+        } else {
+          // コイントスモード時は全卓準備完了まで初回開始をブロック
+          const isFreshStart = !timer.status || timer.status === "stopped";
+          const readySummary = getReadySummary(t);
+          if (isFreshStart && readySummary.enabled && !readySummary.allReady) {
+            showToast(`全卓の準備完了待ちです（${readySummary.readyCount}/${readySummary.totalCount}卓）`);
+            return;
+          }
+
+          // 開始・再開：押した端末で音声をアンロックして音声担当にする
+          unlockAudio();
+          state.audioMuted = false;
+
+          const baseRem =
+            timer.remainingMs && timer.remainingMs > 0
+              ? timer.remainingMs
+              : t.durationMin * 60 * 1000;
+          const now = Date.now();
+          const countdownMs = isFreshStart ? 3000 : 0;
+          const startTime = now + countdownMs;
+          const endTime = startTime + baseRem;
+          const sessionId = generateId(6);
+
+          // 開始直後の3秒カウントダウン初回ビープを即座に鳴らす
+          state.lastTimerSessionId = sessionId;
+          state.announcedMarks = {};
+          state.prevCountdownSec = isFreshStart ? 3 : null;
+          state.prevRemainingSec = Math.ceil(baseRem / 1000);
+          if (isFreshStart) {
+            state.announcedMarks.cd3 = true;
+            playChime("tick");
+          }
+
+          await update(ref(db, `shops/${state.shopId}/tournament`), {
+            timer: {
+              status: "running",
+              startTime,
+              endTime,
+              remainingMs: baseRem,
+              audioHostId: state.clientId,
+              sessionId
+            },
+            updatedAt: Date.now()
+          });
         }
-
-        // 開始・再開：押した端末で音声をアンロックして音声担当にする
-        unlockAudio();
-        state.audioMuted = false;
-
-        const baseRem =
-          timer.remainingMs && timer.remainingMs > 0
-            ? timer.remainingMs
-            : t.durationMin * 60 * 1000;
-        const now = Date.now();
-        const countdownMs = isFreshStart ? 3000 : 0;
-        const startTime = now + countdownMs;
-        const endTime = startTime + baseRem;
-        const sessionId = generateId(6);
-
-        // 開始直後の3秒カウントダウン初回ビープを即座に鳴らす
-        state.lastTimerSessionId = sessionId;
-        state.announcedMarks = {};
-        state.prevCountdownSec = isFreshStart ? 3 : null;
-        state.prevRemainingSec = Math.ceil(baseRem / 1000);
-        if (isFreshStart) {
-          state.announcedMarks.cd3 = true;
-          playChime("tick");
-        }
-
-        await update(ref(db, `shops/${state.shopId}/tournament`), {
-          timer: {
-            status: "running",
-            startTime,
-            endTime,
-            remainingMs: baseRem,
-            audioHostId: state.clientId,
-            sessionId
-          },
-          updatedAt: Date.now()
-        });
-      }
+      });
     }
 
     async function resetTimer() {
@@ -2481,6 +2576,7 @@
       state.prevRemainingSec = cur;
     }
 
+    // 200ms 間隔で同期タイマーを監視（秒表示や状態に変化がある時だけDOM更新・WakeLock制御を行う）
     function startTimerLoop() {
       if (state.timerIntervalId) clearInterval(state.timerIntervalId);
       state.timerIntervalId = setInterval(() => {
@@ -2491,39 +2587,63 @@
         if (!info.enabled) return;
 
         handleTimerAnnouncements(t.timer, info);
-        syncWakeLock();
+
+        const wantWakeLock = !!(
+          t.status === "playing" &&
+          t.durationMin > 0 &&
+          t.timer &&
+          t.timer.status === "running" &&
+          t.timer.endTime &&
+          Date.now() < t.timer.endTime
+        );
+        if (state.lastWakeLockWanted !== wantWakeLock) {
+          state.lastWakeLockWanted = wantWakeLock;
+          syncWakeLock();
+        }
 
         const clockEls = document.querySelectorAll(".js-sync-timer-clock");
         const badgeEls = document.querySelectorAll(".js-sync-timer-badge");
         if (clockEls.length === 0) return;
 
-        clockEls.forEach((clockEl) => {
-          clockEl.textContent = info.isCountdown ? `あと ${info.countdownSec}` : info.text;
-          if (info.isCountdown) {
-            clockEl.classList.add("text-[#0071e3]");
-            clockEl.classList.remove("text-[#1d1d1f]", "text-[#ff3b30]");
-          } else if (info.isExpired) {
-            clockEl.classList.add("text-[#ff3b30]");
-            clockEl.classList.remove("text-[#1d1d1f]", "text-[#0071e3]");
-          } else {
-            clockEl.classList.remove("text-[#ff3b30]", "text-[#0071e3]");
-            clockEl.classList.add("text-[#1d1d1f]");
-          }
-        });
-        badgeEls.forEach((badgeEl) => {
-          if (info.isCountdown) {
-            badgeEl.textContent = "開始カウント";
-            badgeEl.className = "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3] text-white";
-          } else if (info.isExpired) {
-            badgeEl.textContent = "時間終了";
-            badgeEl.className = "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#ff3b30] text-white animate-pulse";
-          } else {
-            badgeEl.textContent = info.isRunning ? "進行中" : "停止中";
-            badgeEl.className = info.isRunning
-              ? "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3]"
-              : "js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/[0.06] text-[#6e6e73]";
-          }
-        });
+        const nextClockText = info.isCountdown ? `あと ${info.countdownSec}` : info.text;
+        const nextClockState = info.isCountdown ? "countdown" : info.isExpired ? "expired" : "normal";
+        const nextBadgeState = info.isCountdown
+          ? "countdown"
+          : info.isExpired
+          ? "expired"
+          : info.isRunning
+          ? "running"
+          : "stopped";
+
+        if (
+          state.lastRenderedClockText !== nextClockText ||
+          state.lastRenderedClockState !== nextClockState
+        ) {
+          state.lastRenderedClockText = nextClockText;
+          state.lastRenderedClockState = nextClockState;
+          clockEls.forEach((clockEl) => {
+            clockEl.textContent = nextClockText;
+            clockEl.classList.toggle("text-[#0071e3]", nextClockState === "countdown");
+            clockEl.classList.toggle("text-[#ff3b30]", nextClockState === "expired");
+            clockEl.classList.toggle("text-[#1d1d1f]", nextClockState === "normal");
+          });
+        }
+
+        if (state.lastRenderedBadgeState !== nextBadgeState) {
+          state.lastRenderedBadgeState = nextBadgeState;
+          const badgeConfig = {
+            countdown: { text: "開始カウント", cls: "bg-[#0071e3] text-white" },
+            expired: { text: "時間終了", cls: "bg-[#ff3b30] text-white animate-pulse" },
+            running: { text: "進行中", cls: "bg-[#0071e3]/10 text-[#0071e3]" },
+            stopped: { text: "停止中", cls: "bg-black/[0.06] text-[#6e6e73]" }
+          }[nextBadgeState];
+
+          badgeEls.forEach((badgeEl) => {
+            const extra = badgeEl.getAttribute("data-badge-extra") || "";
+            badgeEl.textContent = badgeConfig.text;
+            badgeEl.className = `js-sync-timer-badge ${extra} text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${badgeConfig.cls}`.trim();
+          });
+        }
       }, 200);
     }
 
@@ -2631,6 +2751,56 @@
       if (e.target === document.getElementById("admin-modal")) closeAdminModal();
     };
 
+    // 管理メニュー内：QRコード＆URL共通セクション（大会作成前・開催中共通）
+    function renderAdminQrSection(currentShopUrl, isTournamentActive) {
+      if (!currentShopUrl) return "";
+      const heading = isTournamentActive ? "参加用QRコード・URL" : "この店舗のQRコード・URL";
+      const hintId = isTournamentActive ? "hint_scr06_qr" : "hint_scr06_shop_qr";
+      const hintText = isTournamentActive
+        ? "参加者のスマホで読み取ると、この大会ボードが開きます。"
+        : "参加者のスマホで読み取ると、この店舗の大会ボードが開きます。";
+      const urlLabel = isTournamentActive ? "大会用URL" : "店舗ボードURL";
+      const btnLabel = isTournamentActive ? "大会用URLをコピー" : "URLをコピー";
+
+      return `
+        <section class="apple-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h4 class="text-xs font-semibold text-[#6e6e73]">${heading}</h4>
+            ${renderCollapsibleHint(hintId, hintText, "mt-1.5")}
+          </div>
+          <div class="flex flex-col items-center gap-3">
+            <div id="admin-qrcode" class="p-3 bg-white rounded-2xl border border-black/[0.06]"></div>
+            <div class="w-full bg-[#f5f5f7] rounded-xl px-3.5 py-2.5 text-left">
+              <p class="text-xs font-medium text-[#6e6e73] mb-1">${urlLabel}</p>
+              <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(currentShopUrl)}</p>
+            </div>
+            <button id="admin-copy-url-btn" type="button"
+              class="t-primary-btn w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] transition-all">
+              ${btnLabel}
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    function mountAdminQr(currentShopUrl) {
+      if (!currentShopUrl) return;
+      const adminQrEl = document.getElementById("admin-qrcode");
+      if (adminQrEl) {
+        adminQrEl.innerHTML = "";
+        new QRCode(adminQrEl, {
+          text: currentShopUrl,
+          width: 160,
+          height: 160,
+          colorDark: "#1d1d1f",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+      const copyBtn = document.getElementById("admin-copy-url-btn");
+      if (copyBtn) copyBtn.onclick = () => copyTextToClipboard(currentShopUrl);
+    }
+
     function renderAdminModalBody() {
       const body = document.getElementById("admin-modal-body");
       const t = state.tournament;
@@ -2640,48 +2810,11 @@
 
       if (!t) {
         body.innerHTML = `
-          ${
-            currentShopUrl
-              ? `
-              <section class="apple-card rounded-2xl p-4 space-y-3">
-                <div>
-                  <h4 class="text-xs font-semibold text-[#6e6e73]">この店舗のQRコード・URL</h4>
-                  ${renderCollapsibleHint("hint_scr06_shop_qr", "参加者のスマホで読み取ると、この店舗の大会ボードが開きます。", "mt-1.5")}
-                </div>
-                <div class="flex flex-col items-center gap-3">
-                  <div id="admin-qrcode" class="p-3 bg-white rounded-2xl border border-black/[0.06]"></div>
-                  <div class="w-full bg-[#f5f5f7] rounded-xl px-3.5 py-2.5 text-left">
-                    <p class="text-xs font-medium text-[#6e6e73] mb-1">店舗ボードURL</p>
-                    <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(currentShopUrl)}</p>
-                  </div>
-                  <button id="admin-copy-url-btn" type="button"
-                    class="t-primary-btn w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] transition-all">
-                    URLをコピー
-                  </button>
-                </div>
-              </section>
-            `
-              : `<p class="text-sm text-[#6e6e73]">現在開催中の大会はありません。</p>`
-          }
+          ${currentShopUrl ? renderAdminQrSection(currentShopUrl, false) : `<p class="text-sm text-[#6e6e73]">現在開催中の大会はありません。</p>`}
           ${renderDailyHistorySection("今日の大会結果")}
           ${renderThemePickerSection()}
         `;
-        if (currentShopUrl) {
-          const adminQrEl = document.getElementById("admin-qrcode");
-          if (adminQrEl) {
-            adminQrEl.innerHTML = "";
-            new QRCode(adminQrEl, {
-              text: currentShopUrl,
-              width: 160,
-              height: 160,
-              colorDark: "#1d1d1f",
-              colorLight: "#ffffff",
-              correctLevel: QRCode.CorrectLevel.M
-            });
-          }
-          const copyBtn = document.getElementById("admin-copy-url-btn");
-          if (copyBtn) copyBtn.onclick = () => copyTextToClipboard(currentShopUrl);
-        }
+        mountAdminQr(currentShopUrl);
         bindHistoryToggleEvents(body);
         bindHintToggleEvents(body);
         bindThemePickerEvents(body);
@@ -2695,29 +2828,7 @@
 
       body.innerHTML = `
         <!-- ① 今の大会のQRコード・URL -->
-        ${
-          currentShopUrl
-            ? `
-            <section class="apple-card rounded-2xl p-4 space-y-3">
-              <div>
-                <h4 class="text-xs font-semibold text-[#6e6e73]">参加用QRコード・URL</h4>
-                ${renderCollapsibleHint("hint_scr06_qr", "参加者のスマホで読み取ると、この大会ボードが開きます。", "mt-1.5")}
-              </div>
-              <div class="flex flex-col items-center gap-3">
-                <div id="admin-qrcode" class="p-3 bg-white rounded-2xl border border-black/[0.06]"></div>
-                <div class="w-full bg-[#f5f5f7] rounded-xl px-3.5 py-2.5 text-left">
-                  <p class="text-xs font-medium text-[#6e6e73] mb-1">大会用URL</p>
-                  <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(currentShopUrl)}</p>
-                </div>
-                <button id="admin-copy-url-btn" type="button"
-                  class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
-                  大会用URLをコピー
-                </button>
-              </div>
-            </section>
-          `
-            : ""
-        }
+        ${renderAdminQrSection(currentShopUrl, true)}
 
         <!-- ② 参加者の代理追加 -->
         <section class="apple-card rounded-2xl p-4 space-y-3">
@@ -2732,7 +2843,7 @@
           </div>
         </section>
 
-        <!-- ③ 参加者一覧（ドロップ切替・削除） -->
+        <!-- ③ 参加者管理（名前変更・ドロップ切替・削除） -->
         <section class="apple-card rounded-2xl overflow-hidden">
           <div class="px-4 py-3 border-b border-black/[0.06] flex items-center justify-between">
             <h4 class="text-xs font-semibold text-[#6e6e73]">参加者管理</h4>
@@ -2973,29 +3084,12 @@
         <!-- ⑥ 今日の大会結果 -->
         ${renderDailyHistorySection("今日の大会結果")}
 
-        <!-- ⑦ 表示テーマ切替（この端末のみ） -->
+        <!-- ⑦ 表示テーマ・PC画面レイアウト切替（この端末のみ） -->
         ${renderThemePickerSection()}
       `;
 
       // QRコード生成・URLコピー紐付け
-      if (currentShopUrl) {
-        const adminQrEl = document.getElementById("admin-qrcode");
-        if (adminQrEl) {
-          adminQrEl.innerHTML = "";
-          new QRCode(adminQrEl, {
-            text: currentShopUrl,
-            width: 160,
-            height: 160,
-            colorDark: "#1d1d1f",
-            colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.M
-          });
-        }
-        const copyBtn = document.getElementById("admin-copy-url-btn");
-        if (copyBtn) {
-          copyBtn.onclick = () => copyTextToClipboard(currentShopUrl);
-        }
-      }
+      mountAdminQr(currentShopUrl);
 
       // イベント紐付け
       const addInput = document.getElementById("admin-add-player-input");
@@ -3080,14 +3174,20 @@
           const pid = btn.getAttribute("data-pid");
           const p = state.tournament?.players?.[pid];
           if (!p) return;
+          const isPlaying = state.tournament?.status === "playing";
           const ok = await showConfirm({
             title: "参加者の削除",
-            message: `「${p.name}」さんを参加者リストから削除しますか？`,
+            message: isPlaying
+              ? `「${p.name}」さんを参加者リストから削除しますか？\n※対戦中に削除すると対戦表の表示が「不明」になります。途中離脱は「ドロップ」がおすすめです。`
+              : `「${p.name}」さんを参加者リストから削除しますか？`,
             okText: "削除する",
             okClass: "bg-[#ff3b30] active:bg-[#d70015]"
           });
           if (!ok) return;
-          await remove(ref(db, `shops/${state.shopId}/tournament/players/${pid}`));
+          await update(ref(db, `shops/${state.shopId}/tournament`), {
+            [`players/${pid}`]: null,
+            updatedAt: Date.now()
+          });
           if (state.myPlayerId === pid) {
             saveMyPlayerId(state.shopId, state.tournament.id, null);
           }
@@ -3174,6 +3274,10 @@
     // =========================================================================
     function render() {
       const app = document.getElementById("app");
+      // 再描画でDOMが入れ替わるためタイマー差分キャッシュをリセット
+      state.lastRenderedClockText = null;
+      state.lastRenderedClockState = null;
+      state.lastRenderedBadgeState = null;
 
       // 管理モーダルが開いていれば中身も最新同期
       const adminModal = document.getElementById("admin-modal");
@@ -3196,6 +3300,14 @@
       } else if (state.tournament.status === "finished") {
         // SCR-05: 最終結果画面
         renderScr05Finished(app);
+      }
+
+      // 最下部のバージョン表記を更新（SCR-03スマホ時は下部固定バーに隠れないよう余白を確保）
+      const footerEl = document.getElementById("app-version-footer");
+      if (footerEl) {
+        const hasMobileFixedBar = !!(state.shopId && state.tournament && state.tournament.status === "entry");
+        footerEl.textContent = `ちょい卓 ${APP_VERSION}`;
+        footerEl.className = `w-full pt-1 ${hasMobileFixedBar ? "pb-24 lg:pb-4" : "pb-4"} text-center text-[11px] text-[#86868b] tabular-nums select-none`;
       }
 
       bindHintToggleEvents(app);
@@ -3339,10 +3451,19 @@
     }
 
     // -------------------------------------------------------------------------
-    // SCR-02: 大会作成画面（BO1/BO3・先攻決めモード・PC幅2カラム対応）
+    // SCR-02: 大会作成画面（TCG種・大会種プリセット・BO1/BO3・先攻決め・PC幅2カラム対応）
     // -------------------------------------------------------------------------
     function renderScr02CreateTournament(app) {
-      if (!state.draftTitle) state.draftTitle = getTodayDefaultTitle();
+      const activeTcg = TCG_PRESETS.find((t) => t.id === state.draftTcgId) || TCG_PRESETS[0];
+      const validEvent =
+        state.draftEventName === "__custom__" || activeTcg.events.includes(state.draftEventName)
+          ? state.draftEventName
+          : activeTcg.events[0];
+      state.draftEventName = validEvent;
+
+      if (!state.draftTitleCustomized) {
+        state.draftTitle = buildPresetTournamentTitle(state.draftEventName);
+      }
       const hasHistory = getTodayHistoryList().length > 0;
 
       const formats = [
@@ -3365,6 +3486,11 @@
         { min: 0, label: "なし" }
       ];
 
+      const eventOptions = [
+        ...activeTcg.events.map((name) => ({ id: name, label: name })),
+        { id: "__custom__", label: "自分で入力" }
+      ];
+
       app.innerHTML = `
         <header class="sticky top-0 z-20 apple-glass border-b border-black/[0.06] px-5 py-3.5">
           <div class="${hasHistory ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto flex items-center justify-between gap-3">
@@ -3384,13 +3510,56 @@
           </div>
         </header>
 
-        <main class="w-full ${hasHistory ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto p-5 flex-1 pb-10">
+        <main class="w-full ${hasHistory ? "max-w-xl lg:max-w-5xl" : "max-w-xl"} mx-auto p-5 flex-1 pb-6">
           <div class="${hasHistory ? "grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start" : "space-y-5"}">
             <div class="space-y-5">
               <div class="apple-card rounded-3xl p-6 space-y-5">
+                <!-- TCG種 -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="block text-xs font-semibold text-[#6e6e73]">TCG種</span>
+                    <span class="text-xs text-[#86868b]">前回選択を記憶</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${TCG_PRESETS.map((item) => {
+                      const active = item.id === state.draftTcgId;
+                      return `
+                      <button type="button" data-select-tcg="${item.id}"
+                        class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold active:scale-[0.97] transition-all ${
+                          active
+                            ? "bg-[#0071e3] text-white shadow-xs"
+                            : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                        }">
+                        ${item.label}
+                      </button>`;
+                    }).join("")}
+                  </div>
+                </div>
+
+                <!-- 大会種 -->
+                <div class="space-y-2">
+                  <span class="block text-xs font-semibold text-[#6e6e73]">大会種（選ぶと下の大会名へ自動入力）</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${eventOptions
+                      .map((ev) => {
+                        const active = ev.id === state.draftEventName;
+                        return `
+                        <button type="button" data-select-event="${escapeHtml(ev.id)}"
+                          class="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all border ${
+                            active
+                              ? "border-[#0071e3] bg-[#0071e3]/[0.06] text-[#0071e3]"
+                              : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
+                          }">
+                          ${escapeHtml(ev.label)}
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>
+                </div>
+
                 <!-- 大会名 -->
                 <div>
-                  <label for="tournament-title-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">大会名</label>
+                  <label for="tournament-title-input" class="block text-xs font-semibold text-[#6e6e73] mb-2">大会名（そのまま手直しもできます）</label>
                   <input id="tournament-title-input" type="text" maxlength="40" value="${escapeHtml(state.draftTitle)}"
                     class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#f5f5f7] border border-transparent text-[15px] font-semibold text-[#1d1d1f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071e3] transition" />
                 </div>
@@ -3533,6 +3702,7 @@
       const titleInput = document.getElementById("tournament-title-input");
       titleInput.oninput = (e) => {
         state.draftTitle = e.target.value;
+        state.draftTitleCustomized = true;
       };
       titleInput.onkeydown = (e) => {
         if (isConfirmedEnter(e)) {
@@ -3540,6 +3710,38 @@
           submitTournament();
         }
       };
+
+      app.querySelectorAll("[data-select-tcg]").forEach((btn) => {
+        btn.onclick = () => {
+          const nextId = btn.getAttribute("data-select-tcg");
+          const nextTcg = TCG_PRESETS.find((t) => t.id === nextId) || TCG_PRESETS[0];
+          state.draftTcgId = nextTcg.id;
+          state.draftEventName = nextTcg.events[0];
+          state.draftTitleCustomized = false;
+          state.draftTitle = buildPresetTournamentTitle(state.draftEventName);
+          try {
+            localStorage.setItem(LAST_TCG_STORAGE_KEY, nextTcg.id);
+          } catch (e) {}
+          render();
+        };
+      });
+
+      app.querySelectorAll("[data-select-event]").forEach((btn) => {
+        btn.onclick = () => {
+          const nextEv = btn.getAttribute("data-select-event");
+          state.draftEventName = nextEv;
+          state.draftTitleCustomized = false;
+          state.draftTitle = buildPresetTournamentTitle(nextEv);
+          render();
+          if (nextEv === "__custom__") {
+            const latestInput = document.getElementById("tournament-title-input");
+            if (latestInput) {
+              latestInput.focus();
+              latestInput.setSelectionRange(latestInput.value.length, latestInput.value.length);
+            }
+          }
+        };
+      });
 
       app.querySelectorAll("[data-select-format]").forEach((btn) => {
         btn.onclick = () => {
@@ -3693,7 +3895,7 @@
                   }
                 </button>
                 <button type="button"
-                  class="js-open-admin-btn t-outline-btn t-primary-btn w-full min-h-[44px] px-4 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
+                  class="js-open-admin-btn t-outline-btn w-full min-h-[44px] px-4 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
                   大会管理メニュー（QR・代理追加・設定）
                 </button>
               </div>
@@ -3847,12 +4049,12 @@
       const isAudioHost = isAudioHostForTimer(t.timer) && timerInfo.isRunning;
       const standings = calculateStandings(t);
 
-      // コイントスモード時の準備完了ゲート判定
+      // --- 1. タイマー表示・準備完了ゲート状態の計算 ---
       const readySummary = getReadySummary(t);
       const isTimerFresh = !t.timer || !t.timer.status || t.timer.status === "stopped";
       const isStartBlockedByReady = readySummary.enabled && isTimerFresh && !readySummary.allReady;
 
-      // 自分の現在の卓を探す
+      // --- 2. 自分の卓・全卓完了・スイスドロー全勝者判定 ---
       const myMatch = state.myPlayerId
         ? currentMatches.find((m) => m.p1 === state.myPlayerId || m.p2 === state.myPlayerId)
         : null;
@@ -4002,20 +4204,20 @@
           ? `
           <section class="hidden lg:flex apple-card rounded-3xl p-5 items-center justify-between gap-3 ring-1 ring-[#0071e3]/20">
             <div class="min-w-0 space-y-1">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-[#6e6e73]">対戦タイマー</span>
-                <span class="js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full ${timerBadgeClass}">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-[#6e6e73] whitespace-nowrap">対戦タイマー</span>
+                <span class="js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${timerBadgeClass}">
                   ${timerBadgeText}
                 </span>
               </div>
               <div class="flex items-baseline gap-2">
-                <span class="js-sync-timer-clock text-3xl font-bold tabular-nums tracking-tight leading-none ${timerClockClass}">
+                <span class="js-sync-timer-clock text-3xl font-bold tabular-nums tracking-tight leading-none whitespace-nowrap ${timerClockClass}">
                   ${timerClockText}
                 </span>
                 ${
                   isAudioHost
                     ? `<button type="button"
-                        class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                        class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition ${
                           state.audioMuted ? "bg-black/[0.06] text-[#6e6e73]" : "bg-[#0071e3]/10 text-[#0071e3]"
                         }">
                         ${state.audioMuted ? "消音中" : "音声ON"}
@@ -4025,29 +4227,30 @@
               </div>
             </div>
             <button type="button" ${isStartBlockedByReady ? "disabled" : ""}
-              class="js-timer-toggle-btn t-primary-btn min-h-[48px] min-w-[108px] px-5 py-3 rounded-2xl text-sm font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${timerStartBtnClass}">
+              class="js-timer-toggle-btn t-primary-btn min-h-[48px] min-w-[104px] px-4 py-3 rounded-2xl text-sm font-bold whitespace-nowrap active:scale-[0.97] shrink-0 transition-all shadow-xs ${timerStartBtnClass}">
               ${startBtnLabel}
             </button>
           </section>
         `
           : "";
 
+      // --- 3. 画面HTMLの描画 ---
       app.innerHTML = `
         <!-- 最上部固定バー：スマホは全共通 / PC時はApple(タイマー中央集約) or Google(スリムヘッダー) -->
         <header class="sticky top-0 z-30 apple-glass border-b border-black/[0.06] px-4 lg:px-6 py-3">
           <div class="max-w-xl lg:max-w-[1140px] mx-auto flex items-center justify-between gap-3">
             <!-- 左側：スマホはラウンド+タイマー / PCはタイトル+ラウンド -->
-            <div class="min-w-0 space-y-1 ${pcLayout === "apple" ? "lg:flex lg:items-center lg:gap-3 lg:space-y-0" : "lg:flex lg:items-center lg:gap-3 lg:space-y-0"}">
+            <div class="min-w-0 space-y-1 lg:flex lg:items-center lg:gap-3 lg:space-y-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <img src="./icon-192.png" alt="ちょい卓" class="w-6 h-6 lg:w-8 lg:h-8 rounded-[6px] lg:rounded-lg shrink-0" />
                 <span class="hidden lg:inline text-sm font-bold tracking-tight text-[#1d1d1f] truncate max-w-[220px]">${escapeHtml(t.title)}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-[#1d1d1f] text-white text-xs font-semibold shrink-0 tabular-nums">
+                <span class="px-2.5 py-0.5 rounded-full bg-[#1d1d1f] text-white text-xs font-semibold whitespace-nowrap shrink-0 tabular-nums">
                   ${roundBadgeText}
                 </span>
-                ${isBo3 ? `<span class="px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold shrink-0">BO3</span>` : ""}
+                ${isBo3 ? `<span class="px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-xs font-semibold whitespace-nowrap shrink-0">BO3</span>` : ""}
                 ${
                   timerInfo.enabled
-                    ? `<span class="js-sync-timer-badge ${pcLayout === "google" ? "lg:hidden" : "lg:hidden"} text-xs font-semibold px-2.5 py-0.5 rounded-full ${timerBadgeClass}">
+                    ? `<span data-badge-extra="lg:hidden" class="js-sync-timer-badge lg:hidden text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${timerBadgeClass}">
                         ${timerBadgeText}
                       </span>`
                     : ""
@@ -4059,11 +4262,11 @@
                 timerInfo.enabled
                   ? `
                   <div class="flex items-baseline gap-2.5 lg:hidden">
-                    <span class="js-sync-timer-clock text-3xl font-bold tabular-nums tracking-tight leading-none ${timerClockClass}">${timerClockText}</span>
+                    <span class="js-sync-timer-clock text-3xl font-bold tabular-nums tracking-tight leading-none whitespace-nowrap ${timerClockClass}">${timerClockText}</span>
                     ${
                       isAudioHost
                         ? `<button type="button"
-                            class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                            class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition ${
                               state.audioMuted
                                 ? "bg-black/[0.06] text-[#6e6e73]"
                                 : "bg-[#0071e3]/10 text-[#0071e3]"
@@ -4087,12 +4290,12 @@
                     pcLayout === "apple"
                       ? `
                       <div class="hidden lg:flex items-center gap-2.5">
-                        <span class="js-sync-timer-clock text-2xl font-bold tabular-nums tracking-tight leading-none ${timerClockClass}">${timerClockText}</span>
-                        <span class="js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full ${timerBadgeClass}">${timerBadgeText}</span>
+                        <span class="js-sync-timer-clock text-2xl font-bold tabular-nums tracking-tight leading-none whitespace-nowrap ${timerClockClass}">${timerClockText}</span>
+                        <span class="js-sync-timer-badge text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${timerBadgeClass}">${timerBadgeText}</span>
                         ${
                           isAudioHost
                             ? `<button type="button"
-                                class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold transition ${
+                                class="js-audio-mute-btn px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition ${
                                   state.audioMuted ? "bg-black/[0.06] text-[#6e6e73]" : "bg-[#0071e3]/10 text-[#0071e3]"
                                 }">
                                 ${state.audioMuted ? "消音中" : "音声ON"}
@@ -4104,7 +4307,7 @@
                       : ""
                   }
                   <button type="button" ${isStartBlockedByReady ? "disabled" : ""}
-                    class="js-timer-toggle-btn t-primary-btn ${pcLayout === "google" ? "lg:hidden" : ""} min-h-[48px] lg:min-h-[42px] min-w-[104px] px-5 py-2.5 rounded-2xl text-[15px] lg:text-sm font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${timerStartBtnClass}">
+                    class="js-timer-toggle-btn t-primary-btn ${pcLayout === "google" ? "lg:hidden" : ""} min-h-[48px] lg:min-h-[42px] min-w-[104px] px-5 py-2.5 rounded-2xl text-[15px] lg:text-sm font-bold whitespace-nowrap active:scale-[0.97] shrink-0 transition-all shadow-xs ${timerStartBtnClass}">
                     ${startBtnLabel}
                   </button>
                 `
@@ -4112,7 +4315,7 @@
               }
               ${
                 pcLayout === "google"
-                  ? `<button type="button" class="js-open-admin-btn hidden lg:inline-flex t-header-qr-btn min-h-[38px] px-4 items-center text-xs font-bold active:scale-[0.97] transition-all">管理メニュー</button>`
+                  ? `<button type="button" class="js-open-admin-btn hidden lg:inline-flex t-header-qr-btn min-h-[38px] px-4 items-center text-xs font-bold whitespace-nowrap active:scale-[0.97] transition-all">管理メニュー</button>`
                   : ""
               }
             </div>
@@ -4189,7 +4392,7 @@
               <!-- 最下部控えめ配置：管理メニュー（誤タップ防止・輪郭くっきり） -->
               <div class="pt-1 text-center">
                 <button type="button"
-                  class="js-open-admin-btn t-outline-btn t-primary-btn w-full lg:w-full min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
+                  class="js-open-admin-btn t-outline-btn w-full min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
                   大会管理メニュー（QR・設定・テーマ）
                 </button>
               </div>
@@ -4198,7 +4401,7 @@
         </main>
       `;
 
-      // イベント登録
+      // --- 4. イベント登録 ---
       app.querySelectorAll(".js-timer-toggle-btn").forEach((btn) => {
         btn.onclick = toggleTimer;
       });
@@ -4223,7 +4426,7 @@
         };
       });
 
-      // BO1：自分の卓の3択ボタン
+      // BO1：自分の卓の勝敗ボタン（名前表記）
       app.querySelectorAll("[data-my-result]").forEach((btn) => {
         btn.onclick = () => {
           const mid = btn.getAttribute("data-mid");
