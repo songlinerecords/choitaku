@@ -4,13 +4,41 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ちょい卓 | ログイン不要の気楽な大会ボード</title>
-  <meta name="theme-color" content="#f5f5f7" />
+  <meta name="description" content="ログイン不要・QRを読むだけで始められるTCG大会運営ボード。スイスドロー・総当たり・トーナメント・全員同期タイマー＆音声アナウンス・OMW%自動集計対応。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ちょい卓" />
+  <meta property="og:title" content="ちょい卓 | ログイン不要の気楽な大会ボード" />
+  <meta property="og:description" content="QRを読むだけで始められるTCG大会ボード。スイスドロー・総当たり・トーナメント・同期タイマー＆音声アナウンス・OMW%自動集計までスマホ1台で完結。" />
+  <meta property="og:url" content="https://songlinerecords.github.io/choitaku/" />
+  <meta property="og:image" content="https://songlinerecords.github.io/choitaku/ogp.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="720" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ちょい卓 | ログイン不要の気楽な大会ボード" />
+  <meta name="twitter:description" content="QRを読むだけで始められるTCG大会ボード。スイスドロー・総当たり・同期タイマー＆音声アナウンス・OMW%自動集計対応。" />
+  <meta name="twitter:image" content="https://songlinerecords.github.io/choitaku/ogp.png" />
+  <meta id="theme-color-meta" name="theme-color" content="#f5f5f7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="ちょい卓" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("choitaku_theme") || "apple";
+        var valid = ["apple", "m3_sage", "m3_dark", "warm", "navy", "felt"];
+        var t = valid.indexOf(saved) >= 0 ? saved : "apple";
+        document.documentElement.setAttribute("data-theme", t);
+        var metaMap = { apple: "#f5f5f7", m3_sage: "#edf2ec", m3_dark: "#111418", warm: "#f2efe9", navy: "#1c2b42", felt: "#101e19" };
+        var meta = document.getElementById("theme-color-meta");
+        if (meta && metaMap[t]) meta.setAttribute("content", metaMap[t]);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "apple");
+      }
+    })();
+  </script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -31,28 +59,319 @@
   <!-- QRCode.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
+    :root,
+    html[data-theme="apple"] {
+      --t-bg: #f5f5f7;
+      --t-header-bg: rgba(255, 255, 255, 0.86);
+      --t-header-fg: #1d1d1f;
+      --t-header-muted: #6e6e73;
+      --t-header-border: rgba(0, 0, 0, 0.08);
+      --t-card: #ffffff;
+      --t-card-border: rgba(0, 0, 0, 0.08);
+      --t-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+      --t-sub: #f0f0f4;
+      --t-seg-bg: #e5e5ea;
+      --t-btn-border: rgba(0, 0, 0, 0.13);
+      --t-divider: rgba(0, 0, 0, 0.07);
+      --t-fg: #1d1d1f;
+      --t-muted: #6e6e73;
+      --t-subtle: #76767c;
+      --t-accent: #0071e3;
+      --t-accent-fg: #ffffff;
+      --t-accent-soft: rgba(0, 113, 227, 0.12);
+      --t-accent-soft-fg: #0062c4;
+      --t-accent-border: rgba(0, 113, 227, 0.34);
+      --t-header-btn-bg: rgba(0, 113, 227, 0.12);
+      --t-header-btn-fg: #0062c4;
+      --t-header-btn-border: rgba(0, 113, 227, 0.34);
+      --t-danger: #ff3b30;
+      --t-danger-fg: #ffffff;
+      --t-warn-bg: rgba(255, 159, 10, 0.18);
+      --t-warn-fg: #9a4500;
+      --t-warn-border: rgba(255, 159, 10, 0.45);
+      --t-ok-fg: #1f7a36;
+      --t-badge-bg: #1d1d1f;
+      --t-badge-fg: #ffffff;
+      --t-ring: rgba(0, 113, 227, 0.28);
+      --t-card-radius: 24px;
+      --t-btn-radius: 16px;
+    }
+    html[data-theme="m3_sage"] {
+      --t-bg: #edf2ec;
+      --t-header-bg: rgba(223, 232, 222, 0.92);
+      --t-header-fg: #181d18;
+      --t-header-muted: #4d5a4e;
+      --t-header-border: rgba(24, 29, 24, 0.08);
+      --t-card: #f9fbf8;
+      --t-card-border: rgba(24, 29, 24, 0.05);
+      --t-card-shadow: 0 1px 6px rgba(24, 29, 24, 0.04);
+      --t-sub: #e0e8df;
+      --t-seg-bg: #d7e2d6;
+      --t-btn-border: rgba(24, 29, 24, 0.12);
+      --t-divider: rgba(24, 29, 24, 0.08);
+      --t-fg: #181d18;
+      --t-muted: #4d5a4e;
+      --t-subtle: #5d6a5e;
+      --t-accent: #2b6a4d;
+      --t-accent-fg: #ffffff;
+      --t-accent-soft: #c3ebd4;
+      --t-accent-soft-fg: #0c3320;
+      --t-accent-border: rgba(43, 106, 77, 0.34);
+      --t-header-btn-bg: #c3ebd4;
+      --t-header-btn-fg: #0c3320;
+      --t-header-btn-border: rgba(43, 106, 77, 0.30);
+      --t-danger: #ba1a1a;
+      --t-danger-fg: #ffffff;
+      --t-warn-bg: rgba(204, 122, 0, 0.18);
+      --t-warn-fg: #7a4600;
+      --t-warn-border: rgba(204, 122, 0, 0.40);
+      --t-ok-fg: #1f6b47;
+      --t-badge-bg: #cfe3d5;
+      --t-badge-fg: #113322;
+      --t-ring: rgba(43, 106, 77, 0.28);
+      --t-card-radius: 28px;
+      --t-btn-radius: 9999px;
+    }
+    html[data-theme="m3_dark"] {
+      --t-bg: #111418;
+      --t-header-bg: rgba(27, 32, 40, 0.90);
+      --t-header-fg: #e3e6ec;
+      --t-header-muted: #9aa3b2;
+      --t-header-border: rgba(255, 255, 255, 0.08);
+      --t-card: #1c222c;
+      --t-card-border: rgba(255, 255, 255, 0.08);
+      --t-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+      --t-sub: #272f3d;
+      --t-seg-bg: #252d3a;
+      --t-btn-border: rgba(255, 255, 255, 0.14);
+      --t-divider: rgba(255, 255, 255, 0.08);
+      --t-fg: #e3e6ec;
+      --t-muted: #9aa3b2;
+      --t-subtle: #8993a4;
+      --t-accent: #9ec5ff;
+      --t-accent-fg: #002f62;
+      --t-accent-soft: #1f4778;
+      --t-accent-soft-fg: #d5e4ff;
+      --t-accent-border: rgba(158, 197, 255, 0.38);
+      --t-header-btn-bg: #1f4778;
+      --t-header-btn-fg: #d5e4ff;
+      --t-header-btn-border: rgba(158, 197, 255, 0.42);
+      --t-danger: #ff6b6b;
+      --t-danger-fg: #1c0a0a;
+      --t-warn-bg: rgba(255, 183, 77, 0.20);
+      --t-warn-fg: #ffd08a;
+      --t-warn-border: rgba(255, 183, 77, 0.42);
+      --t-ok-fg: #7ce29e;
+      --t-badge-bg: #2e3748;
+      --t-badge-fg: #d5e4ff;
+      --t-ring: rgba(158, 197, 255, 0.34);
+      --t-card-radius: 28px;
+      --t-btn-radius: 9999px;
+    }
+    html[data-theme="warm"] {
+      --t-bg: #f2efe9;
+      --t-header-bg: rgba(242, 239, 233, 0.92);
+      --t-header-fg: #2a2622;
+      --t-header-muted: #6b635a;
+      --t-header-border: rgba(42, 38, 34, 0.11);
+      --t-card: #faf8f4;
+      --t-card-border: rgba(42, 38, 34, 0.10);
+      --t-card-shadow: 0 2px 10px rgba(42, 38, 34, 0.05);
+      --t-sub: #eae4da;
+      --t-seg-bg: #e2dcd1;
+      --t-btn-border: rgba(42, 38, 34, 0.15);
+      --t-divider: rgba(42, 38, 34, 0.09);
+      --t-fg: #2a2622;
+      --t-muted: #6b635a;
+      --t-subtle: #787066;
+      --t-accent: #2c5e47;
+      --t-accent-fg: #ffffff;
+      --t-accent-soft: rgba(44, 94, 71, 0.14);
+      --t-accent-soft-fg: #234d39;
+      --t-accent-border: rgba(44, 94, 71, 0.35);
+      --t-header-btn-bg: rgba(44, 94, 71, 0.14);
+      --t-header-btn-fg: #234d39;
+      --t-header-btn-border: rgba(44, 94, 71, 0.36);
+      --t-danger: #b83b32;
+      --t-danger-fg: #ffffff;
+      --t-warn-bg: rgba(196, 120, 20, 0.18);
+      --t-warn-fg: #824b05;
+      --t-warn-border: rgba(196, 120, 20, 0.42);
+      --t-ok-fg: #2c5e47;
+      --t-badge-bg: #2a2622;
+      --t-badge-fg: #faf8f4;
+      --t-ring: rgba(44, 94, 71, 0.30);
+      --t-card-radius: 24px;
+      --t-btn-radius: 16px;
+    }
+    html[data-theme="navy"] {
+      --t-bg: #e4e9f0;
+      --t-header-bg: rgba(28, 43, 66, 0.96);
+      --t-header-fg: #f8fafc;
+      --t-header-muted: #c2cfe0;
+      --t-header-border: rgba(255, 255, 255, 0.12);
+      --t-card: #f9fbfd;
+      --t-card-border: rgba(28, 43, 66, 0.12);
+      --t-card-shadow: 0 2px 12px rgba(28, 43, 66, 0.06);
+      --t-sub: #dce3ed;
+      --t-seg-bg: #d2dbe8;
+      --t-btn-border: rgba(28, 43, 66, 0.17);
+      --t-divider: rgba(28, 43, 66, 0.10);
+      --t-fg: #1c2b42;
+      --t-muted: #53637a;
+      --t-subtle: #627289;
+      --t-accent: #265399;
+      --t-accent-fg: #ffffff;
+      --t-accent-soft: rgba(38, 83, 153, 0.13);
+      --t-accent-soft-fg: #1f4785;
+      --t-accent-border: rgba(38, 83, 153, 0.34);
+      --t-header-btn-bg: rgba(255, 255, 255, 0.16);
+      --t-header-btn-fg: #ffffff;
+      --t-header-btn-border: rgba(255, 255, 255, 0.34);
+      --t-danger: #c43c3c;
+      --t-danger-fg: #ffffff;
+      --t-warn-bg: rgba(217, 130, 15, 0.18);
+      --t-warn-fg: #8c4f00;
+      --t-warn-border: rgba(217, 130, 15, 0.44);
+      --t-ok-fg: #1e7346;
+      --t-badge-bg: #31486b;
+      --t-badge-fg: #ffffff;
+      --t-ring: rgba(38, 83, 153, 0.28);
+      --t-card-radius: 24px;
+      --t-btn-radius: 16px;
+    }
+    html[data-theme="felt"] {
+      --t-bg: #101e19;
+      --t-header-bg: rgba(16, 30, 25, 0.92);
+      --t-header-fg: #edf4f0;
+      --t-header-muted: #98b4a7;
+      --t-header-border: rgba(255, 255, 255, 0.10);
+      --t-card: #182b24;
+      --t-card-border: rgba(255, 255, 255, 0.10);
+      --t-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.30);
+      --t-sub: #213a31;
+      --t-seg-bg: #1f362e;
+      --t-btn-border: rgba(255, 255, 255, 0.15);
+      --t-divider: rgba(255, 255, 255, 0.09);
+      --t-fg: #edf4f0;
+      --t-muted: #98b4a7;
+      --t-subtle: #83a194;
+      --t-accent: #d8a647;
+      --t-accent-fg: #141d19;
+      --t-accent-soft: rgba(216, 166, 71, 0.20);
+      --t-accent-soft-fg: #f2cb75;
+      --t-accent-border: rgba(216, 166, 71, 0.44);
+      --t-header-btn-bg: rgba(216, 166, 71, 0.20);
+      --t-header-btn-fg: #f2cb75;
+      --t-header-btn-border: rgba(216, 166, 71, 0.45);
+      --t-danger: #e05a52;
+      --t-danger-fg: #ffffff;
+      --t-warn-bg: rgba(242, 184, 75, 0.20);
+      --t-warn-fg: #f6ce7a;
+      --t-warn-border: rgba(242, 184, 75, 0.44);
+      --t-ok-fg: #7ce2a5;
+      --t-badge-bg: #264338;
+      --t-badge-fg: #edf4f0;
+      --t-ring: rgba(216, 166, 71, 0.36);
+      --t-card-radius: 24px;
+      --t-btn-radius: 16px;
+    }
+
     html, body {
       font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", Meiryo, "Noto Sans JP", sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      background-color: #f5f5f7;
-      color: #1d1d1f;
+      background-color: var(--t-bg) !important;
+      color: var(--t-fg) !important;
       -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
     .apple-card {
-      background-color: #ffffff;
-      border: 1px solid rgba(0, 0, 0, 0.06);
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+      background-color: var(--t-card) !important;
+      border: 1px solid var(--t-card-border) !important;
+      box-shadow: var(--t-card-shadow);
+      border-radius: var(--t-card-radius) !important;
     }
     .apple-glass {
-      background-color: rgba(255, 255, 255, 0.82);
+      background-color: var(--t-header-bg) !important;
+      color: var(--t-header-fg) !important;
+      border-color: var(--t-header-border) !important;
       backdrop-filter: saturate(180%) blur(20px);
       -webkit-backdrop-filter: saturate(180%) blur(20px);
     }
-    /* QRコード中央揃え用 */
+    /* ヘッダー・下部バー内の文字色をテーマ追従（ネイビー・ダーク対応） */
+    header.apple-glass .text-\[\#1d1d1f\] { color: var(--t-header-fg) !important; }
+    header.apple-glass .text-\[\#6e6e73\],
+    header.apple-glass .text-\[\#86868b\] { color: var(--t-header-muted) !important; }
+    header.apple-glass .text-\[\#0071e3\] { color: var(--t-header-btn-fg) !important; }
+    header.apple-glass .bg-\[\#1d1d1f\] { background-color: var(--t-badge-bg) !important; color: var(--t-badge-fg) !important; }
+    header.apple-glass .bg-black\/\[0\.06\] { background-color: var(--t-header-btn-bg) !important; color: var(--t-header-muted) !important; }
+
+    /* 全画面共通のテーマ変数追従 */
+    .bg-\[\#f5f5f7\] { background-color: var(--t-sub) !important; }
+    .bg-\[\#e8e8ed\] { background-color: var(--t-seg-bg) !important; }
+    .bg-white, .bg-white\/95 { background-color: var(--t-card) !important; }
+    .text-\[\#1d1d1f\] { color: var(--t-fg) !important; }
+    .text-\[\#6e6e73\] { color: var(--t-muted) !important; }
+    .text-\[\#86868b\] { color: var(--t-subtle) !important; }
+    .text-\[\#0071e3\] { color: var(--t-accent-soft-fg) !important; }
+    .text-\[\#248a3d\] { color: var(--t-ok-fg) !important; }
+    .text-\[\#b25000\] { color: var(--t-warn-fg) !important; }
+    .text-\[\#ff3b30\] { color: var(--t-danger) !important; }
+    .bg-\[\#0071e3\] { background-color: var(--t-accent) !important; color: var(--t-accent-fg) !important; }
+    .bg-\[\#0071e3\]\/10, .bg-\[\#0071e3\]\/\[0\.06\], .bg-\[\#0071e3\]\/\[0\.05\] { background-color: var(--t-accent-soft) !important; }
+    .border-\[\#0071e3\] { border-color: var(--t-accent-border) !important; }
+    .bg-\[\#ff3b30\] { background-color: var(--t-danger) !important; color: var(--t-danger-fg) !important; }
+    .bg-\[\#1d1d1f\] { background-color: var(--t-fg) !important; color: var(--t-card) !important; }
+    .bg-\[\#ff9f0a\]\/15, .bg-\[\#ff9f0a\]\/10 { background-color: var(--t-warn-bg) !important; }
+    .border-black\/\[0\.06\], .border-black\/\[0\.08\] { border-color: var(--t-divider) !important; }
+    .divide-black\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--t-divider) !important; }
+    .ring-\[\#0071e3\]\/20, .ring-\[\#0071e3\]\/25 { --tw-ring-color: var(--t-ring) !important; }
+
+    /* 管理モーダル背景はページ背景色に揃える */
+    #admin-modal > div { background-color: var(--t-bg) !important; border-color: var(--t-card-border) !important; }
+    #admin-modal .apple-glass .text-\[\#1d1d1f\] { color: var(--t-header-fg) !important; }
+    #admin-modal .apple-glass .text-\[\#6e6e73\] { color: var(--t-header-muted) !important; }
+    /* 入力欄フォーカス時の視認性確保 */
+    input[type="text"] {
+      border: 1px solid var(--t-btn-border) !important;
+      color: var(--t-fg) !important;
+    }
+    input[type="text"]::placeholder { color: var(--t-subtle) !important; }
+    input[type="text"]:focus { background-color: var(--t-card) !important; border-color: var(--t-accent) !important; }
+
+    /* 視認性強化ボタン（全6テーマでくっきり見やすい） */
+    .t-header-qr-btn {
+      background-color: var(--t-header-btn-bg) !important;
+      color: var(--t-header-btn-fg) !important;
+      border: 1px solid var(--t-header-btn-border) !important;
+      border-radius: 9999px !important;
+    }
+    .t-outline-btn {
+      background-color: var(--t-card) !important;
+      color: var(--t-fg) !important;
+      border: 1px solid var(--t-btn-border) !important;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+    }
+    .t-choice-btn {
+      border: 1px solid var(--t-btn-border) !important;
+    }
+    .t-pause-btn {
+      background-color: var(--t-warn-bg) !important;
+      color: var(--t-warn-fg) !important;
+      border: 1px solid var(--t-warn-border) !important;
+    }
+    .t-primary-btn {
+      border-radius: var(--t-btn-radius) !important;
+    }
+
+    /* QRコード中央揃え用（ダークテーマでも読み取れるよう白背景維持） */
+    #qrcode, #admin-qrcode {
+      background-color: #ffffff !important;
+    }
     #qrcode img, #qrcode canvas,
     #admin-qrcode img, #admin-qrcode canvas {
       margin: 0 auto;
@@ -60,7 +379,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#f5f5f7] text-[#1d1d1f]">
+<body class="min-h-screen flex flex-col">
 
   <!-- メインコンテナ -->
   <div id="app" class="flex-1 w-full max-w-xl mx-auto flex flex-col">
@@ -72,17 +391,17 @@
   </div>
 
   <!-- 共通確認モーダル（alert/confirm代替） -->
-  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/35 backdrop-blur-sm p-4">
-    <div class="bg-white/95 backdrop-blur-xl w-full max-w-sm rounded-3xl shadow-2xl border border-black/[0.06] overflow-hidden">
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+    <div class="bg-white/95 backdrop-blur-xl w-full max-w-sm rounded-3xl shadow-2xl border border-black/[0.08] overflow-hidden">
       <div class="p-6 pb-5">
         <h3 id="confirm-title" class="text-[17px] font-bold tracking-tight text-[#1d1d1f] mb-2">確認</h3>
         <p id="confirm-message" class="text-sm text-[#6e6e73] whitespace-pre-line leading-relaxed"></p>
       </div>
       <div id="confirm-actions" class="px-6 pb-5 pt-1 flex gap-2.5 justify-end">
-        <button id="confirm-cancel" type="button" class="min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold text-[#1d1d1f] bg-[#e8e8ed] active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
+        <button id="confirm-cancel" type="button" class="t-outline-btn min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold active:scale-[0.98] transition-all">
           キャンセル
         </button>
-        <button id="confirm-ok" type="button" class="min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[#0071e3] active:bg-[#005bb5] active:scale-[0.98] transition-all">
+        <button id="confirm-ok" type="button" class="min-h-[44px] px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-[#0071e3] active:scale-[0.98] transition-all">
           OK
         </button>
       </div>
@@ -91,18 +410,18 @@
 
   <!-- トースト通知 -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-    <div id="toast-inner" class="bg-[#1d1d1f]/90 backdrop-blur-md text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+    <div id="toast-inner" class="bg-[#1d1d1f] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
   </div>
 
   <!-- 管理メニューモーダル (SCR-06) -->
-  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/35 backdrop-blur-sm p-0 sm:p-4">
-    <div class="bg-[#f5f5f7] w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-black/[0.08] max-h-[90vh] flex flex-col overflow-hidden">
+  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-black/[0.08] max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 apple-glass border-b border-black/[0.06] flex items-center justify-between shrink-0">
         <div>
           <span class="text-xs font-semibold text-[#6e6e73] block">全員操作可能</span>
           <h3 class="text-[17px] font-bold tracking-tight text-[#1d1d1f]">大会管理メニュー</h3>
         </div>
-        <button id="admin-close-btn" type="button" aria-label="閉じる" class="min-h-[40px] min-w-[40px] px-3.5 rounded-full bg-[#e8e8ed] text-[#1d1d1f] active:bg-[#d2d2d7] active:scale-[0.97] text-sm font-semibold transition-all">
+        <button id="admin-close-btn" type="button" aria-label="閉じる" class="t-header-qr-btn min-h-[40px] min-w-[40px] px-4 active:scale-[0.97] text-sm font-semibold transition-all">
           閉じる
         </button>
       </div>
@@ -508,49 +827,25 @@
       }
     }
 
-    // 説明欄の自動折りたたみ（初回表示時だけ開き、一度見た後は自動で畳む）
-    const HINT_SEEN_KEY = "choitaku_seen_hints";
-
+    // 説明欄の折りたたみ（全画面デフォルト閉じ・タップで「説明 ▾ / 閉じる ▴」）
     function isHintOpen(hintId) {
-      if (Object.prototype.hasOwnProperty.call(state.hintOpenMap, hintId)) {
-        return state.hintOpenMap[hintId];
-      }
-      let seen = {};
-      try {
-        const raw = localStorage.getItem(HINT_SEEN_KEY);
-        seen = raw ? JSON.parse(raw) : {};
-      } catch (e) {
-        seen = {};
-      }
-      if (seen[hintId]) {
-        state.hintOpenMap[hintId] = false;
-        return false;
-      }
-      seen[hintId] = true;
-      try {
-        localStorage.setItem(HINT_SEEN_KEY, JSON.stringify(seen));
-      } catch (e) {
-        console.warn("hint seen write failed:", e);
-      }
-      state.hintOpenMap[hintId] = true;
-      return true;
+      return !!state.hintOpenMap[hintId];
     }
 
-    function renderCollapsibleHint(hintId, label, text, extraClass = "") {
+    function renderCollapsibleHint(hintId, text, extraClass = "") {
       const open = isHintOpen(hintId);
       if (open) {
         return `
           <div class="rounded-2xl bg-[#f5f5f7] px-3.5 py-2.5 text-xs text-[#6e6e73] leading-relaxed flex items-start justify-between gap-2.5 ${extraClass}">
             <span>${escapeHtml(text)}</span>
-            <button type="button" data-toggle-hint="${escapeHtml(hintId)}" class="text-[#0071e3] font-semibold shrink-0 px-1 py-0.5 active:opacity-70">閉じる</button>
+            <button type="button" data-toggle-hint="${escapeHtml(hintId)}" class="text-[#0071e3] font-semibold shrink-0 px-1 py-0.5 active:opacity-70">閉じる ▴</button>
           </div>
         `;
       }
       return `
         <div class="${extraClass}">
-          <button type="button" data-toggle-hint="${escapeHtml(hintId)}" class="inline-flex items-center gap-1 text-xs font-medium text-[#6e6e73] active:text-[#1d1d1f] py-0.5 transition">
-            <span>${escapeHtml(label)}</span>
-            <span aria-hidden="true">▾</span>
+          <button type="button" data-toggle-hint="${escapeHtml(hintId)}" class="inline-flex items-center gap-1 text-xs font-medium text-[#6e6e73] active:opacity-70 py-0.5 transition">
+            <span>説明 ▾</span>
           </button>
         </div>
       `;
@@ -563,6 +858,75 @@
           const hid = btn.getAttribute("data-toggle-hint");
           state.hintOpenMap[hid] = !isHintOpen(hid);
           render();
+        };
+      });
+    }
+
+    // 表示テーマ管理（この端末のみ localStorage 保存・全6種）
+    const THEME_STORAGE_KEY = "choitaku_theme";
+    const THEME_LIST = [
+      { id: "apple", name: "Apple ライト", sub: "標準", meta: "#f5f5f7", swatches: ["#f5f5f7", "#ffffff", "#1d1d1f", "#0071e3"] },
+      { id: "m3_sage", name: "M3 セージ", sub: "Google・明", meta: "#edf2ec", swatches: ["#edf2ec", "#f9fbf8", "#c3ebd4", "#2b6a4d"] },
+      { id: "m3_dark", name: "M3 スレート", sub: "Google・暗", meta: "#111418", swatches: ["#111418", "#1c222c", "#1f4778", "#9ec5ff"] },
+      { id: "warm", name: "ウォーム", sub: "生成り・深緑", meta: "#f2efe9", swatches: ["#f2efe9", "#faf8f4", "#2a2622", "#2c5e47"] },
+      { id: "navy", name: "ネイビー", sub: "濃紺・シック", meta: "#1c2b42", swatches: ["#e4e9f0", "#1c2b42", "#f9fbfd", "#265399"] },
+      { id: "felt", name: "卓マット", sub: "深緑・金", meta: "#101e19", swatches: ["#101e19", "#182b24", "#edf4f0", "#d8a647"] }
+    ];
+
+    function getCurrentThemeId() {
+      const cur = document.documentElement.getAttribute("data-theme") || "apple";
+      return THEME_LIST.some((t) => t.id === cur) ? cur : "apple";
+    }
+
+    function applyTheme(themeId) {
+      const found = THEME_LIST.find((t) => t.id === themeId) || THEME_LIST[0];
+      document.documentElement.setAttribute("data-theme", found.id);
+      const meta = document.getElementById("theme-color-meta");
+      if (meta) meta.setAttribute("content", found.meta);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, found.id);
+      } catch (e) {
+        console.warn("theme write failed:", e);
+      }
+      render();
+      showToast(`表示テーマを「${found.name}」に変更しました`);
+    }
+
+    function renderThemePickerSection() {
+      const curId = getCurrentThemeId();
+      return `
+        <section class="apple-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-semibold text-[#6e6e73]">表示テーマ（この端末のみ）</h4>
+            <span class="text-xs text-[#86868b]">他の方の画面は変わりません</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${THEME_LIST.map((item) => {
+              const active = item.id === curId;
+              return `
+              <button type="button" data-select-theme="${item.id}"
+                class="t-choice-btn text-left p-3 rounded-2xl transition-all active:scale-[0.98] space-y-1.5 ${
+                  active ? "bg-[#0071e3]/[0.06] border-[#0071e3]" : "bg-[#f5f5f7]"
+                }">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-[#1d1d1f] truncate">${active ? "✓ " : ""}${item.name}</span>
+                  <span class="text-[11px] text-[#6e6e73] shrink-0">${item.sub}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  ${item.swatches.map((hex) => `<span class="w-4 h-4 rounded-md border border-black/15" style="background:${hex};"></span>`).join("")}
+                </div>
+              </button>`;
+            }).join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    function bindThemePickerEvents(container) {
+      if (!container) return;
+      container.querySelectorAll("[data-select-theme]").forEach((btn) => {
+        btn.onclick = () => {
+          applyTheme(btn.getAttribute("data-select-theme"));
         };
       });
     }
@@ -1935,7 +2299,7 @@
               <section class="apple-card rounded-2xl p-4 space-y-3">
                 <div>
                   <h4 class="text-xs font-semibold text-[#6e6e73]">この店舗のQRコード・URL</h4>
-                  ${renderCollapsibleHint("hint_scr06_shop_qr", "説明を見る", "参加者のスマホで読み取ると、この店舗の大会ボードが開きます。", "mt-1.5")}
+                  ${renderCollapsibleHint("hint_scr06_shop_qr", "参加者のスマホで読み取ると、この店舗の大会ボードが開きます。", "mt-1.5")}
                 </div>
                 <div class="flex flex-col items-center gap-3">
                   <div id="admin-qrcode" class="p-3 bg-white rounded-2xl border border-black/[0.06]"></div>
@@ -1944,7 +2308,7 @@
                     <p class="text-xs font-mono text-[#1d1d1f] break-all select-all leading-relaxed">${escapeHtml(currentShopUrl)}</p>
                   </div>
                   <button id="admin-copy-url-btn" type="button"
-                    class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+                    class="t-primary-btn w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] transition-all">
                     URLをコピー
                   </button>
                 </div>
@@ -1953,6 +2317,7 @@
               : `<p class="text-sm text-[#6e6e73]">現在開催中の大会はありません。</p>`
           }
           ${renderDailyHistorySection("今日の大会結果")}
+          ${renderThemePickerSection()}
         `;
         if (currentShopUrl) {
           const adminQrEl = document.getElementById("admin-qrcode");
@@ -1972,6 +2337,7 @@
         }
         bindHistoryToggleEvents(body);
         bindHintToggleEvents(body);
+        bindThemePickerEvents(body);
         return;
       }
 
@@ -1988,7 +2354,7 @@
             <section class="apple-card rounded-2xl p-4 space-y-3">
               <div>
                 <h4 class="text-xs font-semibold text-[#6e6e73]">参加用QRコード・URL</h4>
-                ${renderCollapsibleHint("hint_scr06_qr", "説明を見る", "参加者のスマホで読み取ると、この大会ボードが開きます。", "mt-1.5")}
+                ${renderCollapsibleHint("hint_scr06_qr", "参加者のスマホで読み取ると、この大会ボードが開きます。", "mt-1.5")}
               </div>
               <div class="flex flex-col items-center gap-3">
                 <div id="admin-qrcode" class="p-3 bg-white rounded-2xl border border-black/[0.06]"></div>
@@ -2059,7 +2425,7 @@
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                           <button type="button" data-action="start-rename" data-pid="${pid}"
-                            class="min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#1d1d1f] bg-[#f5f5f7] active:bg-[#e8e8ed] active:scale-[0.97] transition-all">
+                            class="t-choice-btn min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#1d1d1f] bg-[#f5f5f7] active:scale-[0.97] transition-all">
                             名前
                           </button>
                           <button type="button" data-action="toggle-drop" data-pid="${pid}"
@@ -2195,8 +2561,11 @@
           </div>
         </section>
 
-        <!-- ⑤ 今日の大会結果 -->
+        <!-- ⑥ 今日の大会結果 -->
         ${renderDailyHistorySection("今日の大会結果")}
+
+        <!-- ⑦ 表示テーマ切替（この端末のみ） -->
+        ${renderThemePickerSection()}
       `;
 
       // QRコード生成・URLコピー紐付け
@@ -2354,6 +2723,7 @@
 
       bindHistoryToggleEvents(body);
       bindHintToggleEvents(body);
+      bindThemePickerEvents(body);
     }
 
     // =========================================================================
@@ -2409,7 +2779,7 @@
             <div>
               <span class="text-xs font-semibold text-[#0071e3]">店舗・グループ専用QR発行</span>
               <h2 class="text-xl font-bold tracking-tight text-[#1d1d1f] mt-1">専用QRコードを発行する</h2>
-              ${renderCollapsibleHint("hint_scr01", "使い方・説明を見る", "お店やサークルの名前を入れるだけで、専用の大会URLとQRコードを発行します。一度印刷して卓に置いておけば、次回以降も同じQRからすぐ大会を始められます。", "mt-2.5")}
+              ${renderCollapsibleHint("hint_scr01", "お店やサークルの名前を入れるだけで、専用の大会URLとQRコードを発行します。一度印刷して卓に置いておけば、次回以降も同じQRからすぐ大会を始められます。", "mt-2")}
             </div>
 
             <div>
@@ -2441,7 +2811,7 @@
             </div>
 
             <button id="issue-qr-btn" type="button"
-              class="w-full min-h-[50px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+              class="t-primary-btn w-full min-h-[50px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
               専用QRコードを発行する
             </button>
           </div>
@@ -2460,11 +2830,11 @@
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <button id="copy-shop-url-btn" type="button"
-                  class="min-h-[44px] py-3 px-3 rounded-2xl bg-[#e8e8ed] text-[#1d1d1f] text-sm font-semibold active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
+                  class="t-outline-btn t-primary-btn min-h-[44px] py-3 px-3 rounded-2xl text-sm font-semibold active:scale-[0.98] transition-all">
                   URLをコピー
                 </button>
                 <button id="open-shop-btn" type="button"
-                  class="min-h-[44px] py-3 px-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+                  class="t-primary-btn min-h-[44px] py-3 px-3 rounded-2xl bg-[#0071e3] text-white text-sm font-semibold active:scale-[0.98] transition-all">
                   大会画面を開く
                 </button>
               </div>
@@ -2542,7 +2912,7 @@
               <h1 class="text-lg font-bold tracking-tight text-[#1d1d1f] leading-snug">新しい大会を作成</h1>
             </div>
           </div>
-          <button id="open-shop-qr-btn" type="button" class="min-h-[38px] px-3.5 inline-flex items-center rounded-full bg-[#e8e8ed] text-xs font-semibold text-[#1d1d1f] active:bg-[#d2d2d7] active:scale-[0.97] shrink-0 transition-all">
+          <button id="open-shop-qr-btn" type="button" class="t-header-qr-btn min-h-[40px] px-4 inline-flex items-center text-xs font-bold active:scale-[0.97] shrink-0 transition-all">
             店舗QRを表示
           </button>
         </header>
@@ -2560,8 +2930,8 @@
             <div>
               <div class="flex items-center justify-between mb-2">
                 <span class="block text-xs font-semibold text-[#6e6e73]">大会方式</span>
-                <button type="button" data-toggle-hint="hint_scr02_format" class="text-xs font-medium text-[#0071e3] active:opacity-70">
-                  ${isHintOpen("hint_scr02_format") ? "説明を畳む ▴" : "方式の説明を見る ▾"}
+                <button type="button" data-toggle-hint="hint_scr02_format" class="text-xs font-medium text-[#6e6e73] active:opacity-70">
+                  ${isHintOpen("hint_scr02_format") ? "閉じる ▴" : "説明 ▾"}
                 </button>
               </div>
               <div class="space-y-2.5">
@@ -2574,7 +2944,7 @@
                       class="w-full ${showFormatDesc ? "min-h-[60px] p-4" : "min-h-[48px] px-4 py-3"} text-left rounded-2xl border transition-all active:scale-[0.99] flex items-center justify-between gap-3 ${
                         selected
                           ? "border-[#0071e3] bg-[#0071e3]/[0.06]"
-                          : "border-transparent bg-[#f5f5f7] active:bg-[#e8e8ed]"
+                          : "t-choice-btn bg-[#f5f5f7]"
                       }">
                       <div>
                         <div class="text-[15px] font-semibold text-[#1d1d1f]">${f.name}</div>
@@ -2613,7 +2983,7 @@
             </div>
 
             <button id="create-tournament-btn" type="button"
-              class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+              class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
               大会を作成する（受付開始）
             </button>
           </div>
@@ -2621,7 +2991,7 @@
           ${renderDailyHistorySection("今日の大会結果")}
 
           <div class="pt-3 text-center">
-            <a href="${escapeHtml(getBaseUrl())}" class="inline-flex items-center justify-center min-h-[40px] px-4 rounded-full text-xs font-medium text-[#6e6e73] active:bg-black/[0.05] transition">
+            <a href="${escapeHtml(getBaseUrl())}" class="t-outline-btn inline-flex items-center justify-center min-h-[42px] px-4 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
               別店舗・別グループ用のQRを新しく発行する
             </a>
           </div>
@@ -2704,7 +3074,7 @@
               <div class="apple-card rounded-3xl p-5 space-y-3 ring-1 ring-[#0071e3]/20">
                 <div>
                   <span class="text-sm font-bold text-[#1d1d1f] block">ニックネームを入れて参加</span>
-                  ${renderCollapsibleHint("hint_scr03_entry", "説明を見る", "すでにリストに名前がある場合は、下の参加者一覧から名前をタップして切り替えられます。", "mt-1.5")}
+                  ${renderCollapsibleHint("hint_scr03_entry", "すでにリストに名前がある場合は、下の参加者一覧から名前をタップして切り替えられます。", "mt-1")}
                 </div>
                 <div class="flex gap-2">
                   <input id="entry-name-input" name="player_name" type="text" maxlength="15" autocomplete="nickname" list="player-name-history" placeholder="ニックネーム（最大15文字）"
@@ -2739,12 +3109,12 @@
               </div>
             `
               : `
-              <div class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/20 space-y-2.5">
+              <div class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/20 space-y-2">
                 <div class="min-w-0">
                   <span class="text-xs font-semibold text-[#0071e3] block">エントリー完了（あなた）</span>
                   <span class="text-lg font-bold tracking-tight text-[#1d1d1f] truncate block mt-0.5">${escapeHtml(myPlayer.name)}</span>
                 </div>
-                ${renderCollapsibleHint("hint_scr03_done", "視点切替の説明を見る", "参加者一覧で他の人の名前をタップすると、表示視点の切り替えや代理操作ができます。")}
+                ${renderCollapsibleHint("hint_scr03_done", "参加者一覧で他の人の名前をタップすると、表示視点の切り替えや代理操作ができます。")}
               </div>
             `
           }
@@ -2794,10 +3164,10 @@
             }
           </div>
 
-          <!-- 下部控えめ配置：管理メニュー（誤タップ防止） -->
+          <!-- 下部控えめ配置：管理メニュー（誤タップ防止・輪郭くっきり） -->
           <div class="pt-2 text-center">
             <button id="open-admin-btn" type="button"
-              class="min-h-[44px] px-5 py-2.5 rounded-full bg-[#e8e8ed] text-[#1d1d1f] text-xs font-semibold active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
+              class="t-outline-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
               大会管理メニュー（QR・代理追加・設定）
             </button>
           </div>
@@ -2807,9 +3177,9 @@
         <div class="fixed bottom-0 inset-x-0 apple-glass border-t border-black/[0.06] p-4 z-30">
           <div class="max-w-xl mx-auto">
             <button id="start-round1-btn" type="button" ${activeCount < 2 ? "disabled" : ""}
-              class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl text-[15px] font-semibold transition-all ${
+              class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl text-[15px] font-semibold transition-all ${
                 activeCount >= 2
-                  ? "bg-[#0071e3] text-white active:bg-[#005bb5] active:scale-[0.98]"
+                  ? "bg-[#0071e3] text-white active:scale-[0.98]"
                   : "bg-[#e8e8ed] text-[#86868b] cursor-not-allowed"
               }">
               ${
@@ -2974,10 +3344,10 @@
             ${
               timerInfo.enabled
                 ? `<button id="timer-toggle-btn" type="button"
-                    class="min-h-[48px] min-w-[104px] px-5 py-3 rounded-2xl text-[15px] font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${
+                    class="t-primary-btn min-h-[48px] min-w-[104px] px-5 py-3 rounded-2xl text-[15px] font-bold active:scale-[0.97] shrink-0 transition-all shadow-xs ${
                       timerInfo.isRunning
-                        ? "bg-[#ff9f0a]/15 text-[#b25000] active:bg-[#ff9f0a]/25"
-                        : "bg-[#0071e3] text-white active:bg-[#005bb5]"
+                        ? "t-pause-btn"
+                        : "bg-[#0071e3] text-white"
                     }">
                     ${timerInfo.isRunning ? "一時停止" : timerInfo.remainingMs < t.durationMin * 60 * 1000 ? "再開" : "開始"}
                   </button>`
@@ -2992,10 +3362,11 @@
 
           <!-- 中段：全卓の対戦表（過去回戦タブ付き） -->
           <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3.5">
-            <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
               <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">全卓の対戦表</h2>
-              ${renderCollapsibleHint("hint_scr04_table", "操作ヒントを見る", "プレイヤー名をタップすると表示視点を切り替えられます。ボタンからどの卓の結果も入力・修正できます。")}
+              ${!isHintOpen("hint_scr04_table") ? `<button type="button" data-toggle-hint="hint_scr04_table" class="text-xs font-medium text-[#6e6e73] active:opacity-70 py-0.5">説明 ▾</button>` : ""}
             </div>
+            ${isHintOpen("hint_scr04_table") ? renderCollapsibleHint("hint_scr04_table", "プレイヤー名をタップすると表示視点を切り替えられます。ボタンからどの卓の結果も入力・修正できます。") : ""}
 
             ${
               pastRoundTabs.length > 1
@@ -3090,13 +3461,13 @@
                 }
               </section>
             `
-              : renderCollapsibleHint("hint_scr04_wait", "進行についての説明を見る", "全卓の結果が入力されると、ここに「次の回戦へ進む」や「大会を終了」ボタンが表示されます。", "text-center")
+              : renderCollapsibleHint("hint_scr04_wait", "全卓の結果が入力されると、ここに「次の回戦へ進む」や「大会を終了」ボタンが表示されます。", "text-center")
           }
 
-          <!-- 最下部控えめ配置：管理メニュー（誤タップ防止） -->
+          <!-- 最下部控えめ配置：管理メニュー（誤タップ防止・輪郭くっきり） -->
           <div class="pt-3 text-center">
             <button id="open-admin-btn" type="button"
-              class="min-h-[44px] px-5 py-2.5 rounded-full bg-[#e8e8ed] text-[#1d1d1f] text-xs font-semibold active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
+              class="t-outline-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold active:scale-[0.98] transition-all">
               大会管理メニュー（QR・ドロップ・途中終了）
             </button>
           </div>
@@ -3160,8 +3531,10 @@
     function renderMyMatchCard(myMatch, players, roundNo) {
       if (!state.myPlayerId || !players[state.myPlayerId]) {
         return `
-          <div class="apple-card rounded-3xl px-4 py-3">
-            ${renderCollapsibleHint("hint_scr04_my", "自分の卓を大きく表示する方法を見る", "下の対戦表から自分の名前をタップすると、ここに専用の大きな結果入力カードが表示されます。")}
+          <div class="apple-card rounded-3xl px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-semibold text-[#1d1d1f]">自分の卓を表示する</span>
+            ${!isHintOpen("hint_scr04_my") ? `<button type="button" data-toggle-hint="hint_scr04_my" class="text-xs font-medium text-[#6e6e73] active:opacity-70">説明 ▾</button>` : ""}
+            ${isHintOpen("hint_scr04_my") ? renderCollapsibleHint("hint_scr04_my", "下の対戦表から自分の名前をタップすると、ここに専用の大きな結果入力カードが表示されます。", "w-full mt-1") : ""}
           </div>
         `;
       }
@@ -3212,31 +3585,31 @@
 
           <div class="grid grid-cols-3 gap-2.5 pt-1">
             <button type="button" data-mid="${myMatch.id}" data-my-result="${winResult}"
-              class="min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
+              class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
                 cur === winResult
                   ? "bg-[#0071e3] text-white shadow-xs"
-                  : "bg-[#f5f5f7] text-[#1d1d1f] active:bg-[#e8e8ed]"
+                  : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
               }">
               勝ち
             </button>
             <button type="button" data-mid="${myMatch.id}" data-my-result="${loseResult}"
-              class="min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
+              class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
                 cur === loseResult
                   ? "bg-[#ff3b30] text-white shadow-xs"
-                  : "bg-[#f5f5f7] text-[#1d1d1f] active:bg-[#e8e8ed]"
+                  : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
               }">
               負け
             </button>
             <button type="button" data-mid="${myMatch.id}" data-my-result="double_loss"
-              class="min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
+              class="t-primary-btn min-h-[48px] py-3 px-2 rounded-2xl text-[15px] font-semibold active:scale-[0.97] transition-all ${
                 cur === "double_loss"
                   ? "bg-[#1d1d1f] text-white shadow-xs"
-                  : "bg-[#f5f5f7] text-[#1d1d1f] active:bg-[#e8e8ed]"
+                  : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
               }">
               両敗
             </button>
           </div>
-          ${renderCollapsibleHint("hint_scr04_cancel", "入力の取り消し方法を見る", "選択中のボタンをもう一度押すと未入力に戻せます。", "text-center")}
+          ${renderCollapsibleHint("hint_scr04_cancel", "選択中のボタンをもう一度押すと未入力に戻せます。", "text-center")}
         </section>
       `;
     }
@@ -3291,26 +3664,26 @@
 
           <div class="grid grid-cols-3 gap-2 pt-0.5">
             <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p1"
-              class="min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
+              class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
                 m.result === "p1"
                   ? "bg-[#0071e3] text-white"
-                  : "bg-white text-[#1d1d1f] border border-black/[0.06] active:bg-[#e8e8ed]"
+                  : "t-choice-btn bg-white text-[#1d1d1f]"
               }">
               ${escapeHtml(p1Name)} 勝
             </button>
             <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="double_loss"
-              class="min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
+              class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
                 m.result === "double_loss"
                   ? "bg-[#1d1d1f] text-white"
-                  : "bg-white text-[#1d1d1f] border border-black/[0.06] active:bg-[#e8e8ed]"
+                  : "t-choice-btn bg-white text-[#1d1d1f]"
               }">
               両敗
             </button>
             <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p2"
-              class="min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
+              class="t-primary-btn min-h-[38px] py-2 px-2 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all truncate ${
                 m.result === "p2"
                   ? "bg-[#0071e3] text-white"
-                  : "bg-white text-[#1d1d1f] border border-black/[0.06] active:bg-[#e8e8ed]"
+                  : "t-choice-btn bg-white text-[#1d1d1f]"
               }">
               ${escapeHtml(p2Name)} 勝
             </button>
@@ -3424,11 +3797,11 @@
 
           <div class="pt-2 space-y-2.5">
             <button id="finished-new-tournament-btn" type="button"
-              class="w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:bg-[#005bb5] active:scale-[0.98] transition-all">
+              class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
               新しい大会を作る（データをリセット）
             </button>
             <button id="finished-reopen-btn" type="button"
-              class="w-full min-h-[44px] py-2.5 px-5 rounded-2xl bg-[#e8e8ed] text-[#1d1d1f] text-xs font-semibold active:bg-[#d2d2d7] active:scale-[0.98] transition-all">
+              class="t-outline-btn t-primary-btn w-full min-h-[44px] py-2.5 px-5 rounded-2xl text-xs font-semibold active:scale-[0.98] transition-all">
               誤って終了した場合：対戦画面へ戻す
             </button>
           </div>
