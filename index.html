@@ -533,7 +533,7 @@
     // 2. アプリケーション状態管理・定数
     // =========================================================================
     // 【カスタマイズ: バージョン】公開反映の確認用に画面最下部へ小さく表示
-    const APP_VERSION = "v1.4.1";
+    const APP_VERSION = "v1.4.2";
 
     // 【カスタマイズ: 大会デフォルト設定】TCG種ごとの公式ショップ大会名プリセット
     const LAST_TCG_STORAGE_KEY = "choitaku_last_tcg";
@@ -3650,9 +3650,7 @@
                 <div>
                   <div class="flex items-center justify-between mb-2">
                     <span class="block text-xs font-semibold text-[#6e6e73]">先攻・後攻の決め方</span>
-                    <button type="button" data-toggle-hint="hint_scr02_firstturn" class="text-xs font-medium text-[#6e6e73] active:opacity-70">
-                      ${isHintOpen("hint_scr02_firstturn") ? "閉じる ▴" : "説明 ▾"}
-                    </button>
+                    ${!isHintOpen("hint_scr02_firstturn") ? `<button type="button" data-toggle-hint="hint_scr02_firstturn" class="text-xs font-medium text-[#6e6e73] active:opacity-70">説明 ▾</button>` : ""}
                   </div>
                   ${isHintOpen("hint_scr02_firstturn") ? renderCollapsibleHint("hint_scr02_firstturn", "「コイントス＋準備完了」を選ぶと、各卓でアプリ上のコインを振って先攻・後攻を決め、全卓の準備完了が揃ってからタイマーを開始できます。", "mb-2") : ""}
                   <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#e8e8ed]">
