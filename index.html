@@ -533,7 +533,7 @@
     // 2. アプリケーション状態管理・定数
     // =========================================================================
     // 【カスタマイズ: バージョン】公開反映の確認用に画面最下部へ小さく表示
-    const APP_VERSION = "v1.4.2";
+    const APP_VERSION = "v1.4.3";
 
     // 【カスタマイズ: 大会デフォルト設定】TCG種ごとの公式ショップ大会名プリセット
     const LAST_TCG_STORAGE_KEY = "choitaku_last_tcg";
@@ -1245,31 +1245,43 @@
               return;
             }
 
-            if (stats[p1] && stats[p2]) {
-              stats[p1].opponents.push(p2);
-              stats[p2].opponents.push(p1);
-              stats[p1].completedGames += 1;
-              stats[p2].completedGames += 1;
-              stats[p1].nonByeGames += 1;
-              stats[p2].nonByeGames += 1;
+            if (stats[p1] || stats[p2]) {
+              if (stats[p1]) {
+                stats[p1].opponents.push(p2);
+                stats[p1].completedGames += 1;
+                stats[p1].nonByeGames += 1;
+              }
+              if (stats[p2]) {
+                stats[p2].opponents.push(p1);
+                stats[p2].completedGames += 1;
+                stats[p2].nonByeGames += 1;
+              }
 
               if (m.result === "p1") {
-                stats[p1].points += 3;
-                stats[p1].wins += 1;
-                stats[p1].nonByePoints += 3;
-                stats[p2].losses += 1;
-                stats[p1].headToHead[p2] = (stats[p1].headToHead[p2] || 0) + 1;
-                stats[p2].headToHead[p1] = (stats[p2].headToHead[p1] || 0) - 1;
+                if (stats[p1]) {
+                  stats[p1].points += 3;
+                  stats[p1].wins += 1;
+                  stats[p1].nonByePoints += 3;
+                  stats[p1].headToHead[p2] = (stats[p1].headToHead[p2] || 0) + 1;
+                }
+                if (stats[p2]) {
+                  stats[p2].losses += 1;
+                  stats[p2].headToHead[p1] = (stats[p2].headToHead[p1] || 0) - 1;
+                }
               } else if (m.result === "p2") {
-                stats[p2].points += 3;
-                stats[p2].wins += 1;
-                stats[p2].nonByePoints += 3;
-                stats[p1].losses += 1;
-                stats[p2].headToHead[p1] = (stats[p2].headToHead[p1] || 0) + 1;
-                stats[p1].headToHead[p2] = (stats[p1].headToHead[p2] || 0) - 1;
+                if (stats[p2]) {
+                  stats[p2].points += 3;
+                  stats[p2].wins += 1;
+                  stats[p2].nonByePoints += 3;
+                  stats[p2].headToHead[p1] = (stats[p2].headToHead[p1] || 0) + 1;
+                }
+                if (stats[p1]) {
+                  stats[p1].losses += 1;
+                  stats[p1].headToHead[p2] = (stats[p1].headToHead[p2] || 0) - 1;
+                }
               } else if (m.result === "double_loss") {
-                stats[p1].doubleLosses += 1;
-                stats[p2].doubleLosses += 1;
+                if (stats[p1]) stats[p1].doubleLosses += 1;
+                if (stats[p2]) stats[p2].doubleLosses += 1;
               }
             }
           });
@@ -1518,7 +1530,7 @@
       if (!roundObj || !roundObj.matches) return roundObj;
       const nextRound = JSON.parse(JSON.stringify(roundObj));
       Object.values(nextRound.matches).forEach((m) => {
-        if (m.result !== null) return;
+        if (m.result != null) return;
         const p1Drop = m.p1 !== "BYE" && playersObj[m.p1]?.dropped;
         const p2Drop = m.p2 !== "BYE" && playersObj[m.p2]?.dropped;
         if (p1Drop && p2Drop) {
@@ -1630,16 +1642,33 @@
       return { matches, updatedPlayers };
     }
 
-    // トーナメント次回戦生成（前ラウンドtableNo順に勝者同士をペアリング）
+    // トーナメント次回戦生成（前ラウンドtableNoのブラケット位置を保ち、ドロップ勝者を除外してペアリング）
     function generateTournamentNextRound(tournament, nextRoundNo) {
-      const prevRound = tournament.rounds[nextRoundNo - 1];
+      const prevRound = tournament.rounds && tournament.rounds[nextRoundNo - 1];
       const prevMatches = Object.values((prevRound && prevRound.matches) || {}).sort(
         (a, b) => a.tableNo - b.tableNo
       );
-      const winners = prevMatches.map((m) => {
-        if (m.result === "bye" || m.result === "p1") return m.p1;
-        if (m.result === "p2") return m.p2;
-        return null; // 両敗等で勝者不在の場合
+      if (prevMatches.length === 0) return {};
+
+      const players = tournament.players || {};
+      const maxTableNo = prevMatches.reduce(
+        (max, m, idx) => Math.max(max, Number(m.tableNo) || idx + 1),
+        0
+      );
+      const slotCount = maxTableNo % 2 === 1 ? maxTableNo + 1 : maxTableNo;
+      const winners = new Array(slotCount).fill(null);
+
+      prevMatches.forEach((m, idx) => {
+        const slotIdx = (Number(m.tableNo) || idx + 1) - 1;
+        let winnerId = null;
+        if (m.result === "bye" || m.result === "p1") {
+          winnerId = m.p1;
+        } else if (m.result === "p2") {
+          winnerId = m.p2;
+        }
+        if (winnerId && winnerId !== "BYE" && players[winnerId] && !players[winnerId].dropped) {
+          winners[slotIdx] = winnerId;
+        }
       });
 
       const matches = {};
@@ -1657,6 +1686,15 @@
         tableNo++;
       }
       return matches;
+    }
+
+    // 対戦表（全ラウンド）に一度でも載ったプレイヤーか判定
+    function hasPlayerAppearedInRounds(tournament, playerId) {
+      if (!tournament || !tournament.rounds || !playerId) return false;
+      return Object.values(tournament.rounds).some((r) => {
+        const matches = (r && r.matches) || {};
+        return Object.values(matches).some((m) => m && (m.p1 === playerId || m.p2 === playerId));
+      });
     }
 
     // =========================================================================
@@ -2073,6 +2111,19 @@
           await finishTournament(true);
           return;
         }
+        const previewNextMatches = generateTournamentNextRound(t, nextRoundNo);
+        if (Object.keys(previewNextMatches).length === 0) {
+          const okFinish = await showConfirm({
+            title: "大会を終了しますか？",
+            message: "次の回戦へ進める勝者がいないため（全員ドロップまたは両敗）、現在の成績で大会を終了します。",
+            okText: "最終結果を確定する",
+            okClass: "bg-[#1d1d1f] active:bg-black"
+          });
+          if (okFinish) {
+            await finishTournament(true);
+          }
+          return;
+        }
       }
 
       const ok = await showConfirm({
@@ -2088,7 +2139,7 @@
       const expectedCurrentRound = t.currentRound;
       const tRef = ref(db, `shops/${state.shopId}/tournament`);
 
-      await runTransaction(tRef, (currentData) => {
+      const txResult = await runTransaction(tRef, (currentData) => {
         if (!currentData || currentData.status !== "playing" || currentData.currentRound !== expectedCurrentRound) {
           return; // すでに別の端末が進行済み
         }
@@ -2108,6 +2159,9 @@
           }
         } else if (currentData.format === "tournament") {
           const matches = generateTournamentNextRound(currentData, nextRoundNo);
+          if (Object.keys(matches).length === 0) {
+            return; // 進出できる勝者がいない場合は空の回戦を作らない
+          }
           currentData.rounds[nextRoundNo] = { matches };
         } else {
           const { matches, updatedPlayers } = generateSwissRound(currentData, nextRoundNo);
@@ -2124,6 +2178,26 @@
         };
         return currentData;
       });
+
+      if (!txResult.committed && t.format === "tournament") {
+        const latest = txResult.snapshot && txResult.snapshot.val();
+        if (
+          latest &&
+          latest.status === "playing" &&
+          latest.currentRound === expectedCurrentRound &&
+          Object.keys(generateTournamentNextRound(latest, nextRoundNo)).length === 0
+        ) {
+          const okFinish = await showConfirm({
+            title: "大会を終了しますか？",
+            message: "次の回戦へ進める勝者がいないため（全員ドロップまたは両敗）、現在の成績で大会を終了します。",
+            okText: "最終結果を確定する",
+            okClass: "bg-[#1d1d1f] active:bg-black"
+          });
+          if (okFinish) {
+            await finishTournament(true);
+          }
+        }
+      }
     }
 
     // 大会を終了して最終結果へ（同日履歴にもスナップショット保存）
@@ -2921,7 +2995,11 @@
                             ${p.dropped ? "復帰" : "ドロップ"}
                           </button>
                           <button type="button" data-action="delete-player" data-pid="${pid}"
-                            class="min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#ff3b30] bg-[#ff3b30]/10 active:bg-[#ff3b30]/20 active:scale-[0.97] transition-all">
+                            class="min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] ${
+                              hasPlayerAppearedInRounds(t, pid)
+                                ? "text-[#86868b] bg-[#f5f5f7]"
+                                : "text-[#ff3b30] bg-[#ff3b30]/10 active:bg-[#ff3b30]/20"
+                            }">
                             削除
                           </button>
                         </div>
@@ -3200,12 +3278,18 @@
           const pid = btn.getAttribute("data-pid");
           const p = state.tournament?.players?.[pid];
           if (!p) return;
-          const isPlaying = state.tournament?.status === "playing";
+          if (hasPlayerAppearedInRounds(state.tournament, pid)) {
+            await showConfirm({
+              title: "この参加者は削除できません",
+              message: `「${p.name}」さんはすでに対戦表に載っているため削除できません。\n削除すると対戦相手の勝ち点や勝敗が消えてしまうため、途中離脱する場合は「ドロップ」を使用してください。`,
+              okText: "閉じる",
+              showCancel: false
+            });
+            return;
+          }
           const ok = await showConfirm({
             title: "参加者の削除",
-            message: isPlaying
-              ? `「${p.name}」さんを参加者リストから削除しますか？\n※対戦中に削除すると対戦表の表示が「不明」になります。途中離脱は「ドロップ」がおすすめです。`
-              : `「${p.name}」さんを参加者リストから削除しますか？`,
+            message: `「${p.name}」さんを参加者リストから削除しますか？`,
             okText: "削除する",
             okClass: "bg-[#ff3b30] active:bg-[#d70015]"
           });
