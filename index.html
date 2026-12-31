@@ -433,9 +433,31 @@
     .t-ready-cta-btn:active {
       background-color: #b45309 !important;
     }
+    /* 通信切断バナー（画面最上部・ヘッダーやタイマーを隠さないオフセット追従） */
+    :root {
+      --offline-banner-h: 0px;
+    }
+    header.sticky.top-0 {
+      top: var(--offline-banner-h, 0px) !important;
+    }
+    #offline-banner {
+      background-color: var(--t-card);
+      border-bottom: 1px solid var(--t-warn-border);
+    }
+    #offline-banner-inner {
+      background-color: var(--t-warn-bg);
+      color: var(--t-warn-fg);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
+  <!-- 通信切断通知バナー（初回接続後、切断が3秒以上続いたときのみ表示） -->
+  <div id="offline-banner" role="status" aria-live="polite" class="hidden sticky top-0 z-[35] w-full">
+    <div id="offline-banner-inner" class="w-full px-4 py-1.5 text-center text-[11px] font-semibold leading-snug">
+      通信が切れています。勝敗入力は復帰後に反映されます（回戦の進行は通信が戻ってから操作してください）
+    </div>
+  </div>
 
   <!-- メインコンテナ（スマホは1列・PC幅は各画面ごとに2カラム展開） -->
   <div id="app" class="flex-1 w-full mx-auto flex flex-col">
@@ -502,7 +524,6 @@
       onValue,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 
     // =========================================================================
     // 1. 【カスタマイズ: Firebase接続】Firebase 初期化
@@ -522,27 +543,107 @@
     const firebaseApp = initializeApp(firebaseConfig);
     const db = getDatabase(firebaseApp);
 
-    // Analytics は環境差異によるブロック等でアプリ本体が止まらないよう保護
-    try {
-      getAnalytics(firebaseApp);
-    } catch (e) {
-      console.warn("Analytics skipped:", e);
+    // 開発者端末の計測除外（?notrack=1 で記録し除外 / ?notrack=0 で解除）
+    const NOTRACK_STORAGE_KEY = "choitaku_notrack";
+    const TOURNAMENT_TCG_CACHE_PREFIX = "choitaku_t_tcg_";
+
+    function resolveTrackingDisabled(searchStr = window.location.search) {
+      let paramVal = null;
+      try {
+        const params = new URLSearchParams(searchStr);
+        paramVal = params.get("notrack");
+      } catch (e) {}
+
+      if (paramVal === "1") {
+        try {
+          localStorage.setItem(NOTRACK_STORAGE_KEY, "1");
+        } catch (e) {}
+        return true;
+      }
+      if (paramVal === "0") {
+        try {
+          localStorage.removeItem(NOTRACK_STORAGE_KEY);
+        } catch (e) {}
+        return false;
+      }
+      try {
+        return localStorage.getItem(NOTRACK_STORAGE_KEY) === "1";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    const isTrackingDisabled = resolveTrackingDisabled();
+    let analyticsInstance = null;
+    let analyticsLogEvent = null;
+
+    // 除外端末では Analytics 自体を読み込み・初期化しない（ページ表示も計測しない・広告ブロックでも本体を止めない）
+    if (!isTrackingDisabled) {
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js")
+        .then(({ getAnalytics, logEvent }) => {
+          analyticsInstance = getAnalytics(firebaseApp);
+          analyticsLogEvent = logEvent;
+        })
+        .catch((e) => {
+          analyticsInstance = null;
+          analyticsLogEvent = null;
+          console.warn("Analytics skipped:", e);
+        });
+    }
+
+    // 利用状況イベント送信（個人情報なし・失敗してもアプリ本体を止めない）
+    function trackEvent(eventName, { shopId, tcgType, format, playerCount }) {
+      if (isTrackingDisabled || !analyticsInstance || !analyticsLogEvent) return;
+      try {
+        analyticsLogEvent(analyticsInstance, eventName, {
+          shop_id: shopId || "unknown",
+          tcg_type: tcgType || "unknown",
+          format: format || "unknown",
+          player_count: Number.isFinite(playerCount) ? playerCount : 0
+        });
+      } catch (e) {
+        console.warn("Analytics event skipped:", e);
+      }
+    }
+
+    // データ構造を変えずに自端末で作成した大会のTCG種を計測用に記憶
+    function saveTournamentTcgCache(shopId, tournamentId, tcgId) {
+      if (!shopId || !tournamentId || !tcgId) return;
+      try {
+        localStorage.setItem(
+          `${TOURNAMENT_TCG_CACHE_PREFIX}${shopId}`,
+          JSON.stringify({ tournamentId, tcgId })
+        );
+      } catch (e) {}
+    }
+
+    function getTournamentTcgCache(shopId, tournamentId) {
+      if (!shopId || !tournamentId) return "unknown";
+      try {
+        const raw = localStorage.getItem(`${TOURNAMENT_TCG_CACHE_PREFIX}${shopId}`);
+        if (!raw) return "unknown";
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.tournamentId === tournamentId && typeof parsed.tcgId === "string") {
+          return parsed.tcgId;
+        }
+      } catch (e) {}
+      return "unknown";
     }
 
     // =========================================================================
     // 2. アプリケーション状態管理・定数
     // =========================================================================
     // 【カスタマイズ: バージョン】公開反映の確認用に画面最下部へ小さく表示
-    const APP_VERSION = "v1.4.3";
+    const APP_VERSION = "v1.4.4";
 
-    // 【カスタマイズ: 大会デフォルト設定】TCG種ごとの公式ショップ大会名プリセット
+    // 【カスタマイズ: 大会デフォルト設定】TCG種ごとの大会名プリセット
     const LAST_TCG_STORAGE_KEY = "choitaku_last_tcg";
     const TCG_PRESETS = [
-      { id: "pokemon", label: "ポケカ", events: ["ジムバトル", "トレーナーズリーグ", "エクストラバトル"] },
-      { id: "onepiece", label: "ワンピ", events: ["スタンダードバトル", "フラッグシップバトル", "交流会"] },
-      { id: "duema", label: "デュエマ", events: ["デュエマフェス", "ガチデュエバトル", "デュエマCS"] },
-      { id: "yugioh", label: "遊戯王", events: ["ランキングデュエル", "遊戯王の日", "デュエリストキングカップ"] },
-      { id: "mtg", label: "MTG", events: ["フライデー・ナイト・マジック", "スタンダード・ショーダウン", "ストアチャンピオンシップ"] },
+      { id: "pokemon", label: "ポケカ", events: ["ジムバトル", "トレーナーズリーグ", "エクストラバトル", "身内大会"] },
+      { id: "onepiece", label: "ワンピ", events: ["ショップ大会", "身内大会", "フリー対戦会"] },
+      { id: "duema", label: "デュエマ", events: ["デュエマフェス", "ガチデュエバトル", "デュエマCS", "身内大会"] },
+      { id: "yugioh", label: "遊戯王", events: ["ショップ大会", "身内大会", "フリー対戦会"] },
+      { id: "mtg", label: "MTG", events: ["ショップ大会", "身内大会", "フリー対戦会"] },
       { id: "other", label: "その他", events: ["ショップ大会", "フリー対戦会", "身内大会"] }
     ];
 
@@ -608,7 +709,10 @@
       // 二重送信防止ロック
       isSubmitting: false,
       // 確認モーダル閉じハンドラ（Esc・背景クリック用）
-      activeConfirmCancel: null
+      activeConfirmCancel: null,
+      // 通信切断監視（初回接続後に3秒以上切断が続いたら通知）
+      hasConnectedOnce: false,
+      offlineTimerId: null
     };
 
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -1160,17 +1264,17 @@
     }
 
     // クリップボードコピー（Clipboard API 優先・非対応環境は execCommand フォールバック）
-    function copyTextToClipboard(text) {
+    function copyTextToClipboard(text, successMessage = "URLをコピーしました") {
       if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(text)
-          .then(() => showToast("URLをコピーしました"))
-          .catch(() => fallbackCopyText(text));
+          .then(() => showToast(successMessage))
+          .catch(() => fallbackCopyText(text, successMessage));
         return;
       }
-      fallbackCopyText(text);
+      fallbackCopyText(text, successMessage);
     }
 
-    function fallbackCopyText(text) {
+    function fallbackCopyText(text, successMessage = "URLをコピーしました") {
       const textarea = document.createElement("textarea");
       textarea.value = text;
       textarea.style.position = "fixed";
@@ -1180,11 +1284,43 @@
       textarea.select();
       try {
         document.execCommand("copy");
-        showToast("URLをコピーしました");
+        showToast(successMessage);
       } catch (err) {
         showToast("コピーに失敗しました");
       }
       document.body.removeChild(textarea);
+    }
+
+    // 最終結果の共有用テキストを生成（店舗URLは含めずトップページURLのみ）
+    function buildFinalResultCopyText(tournament, standings) {
+      const list = Array.isArray(standings) ? standings : [];
+      const lines = [
+        `【${tournament?.title || "大会結果"}】`,
+        `方式：${formatLabel(tournament?.format || "")}（${matchFormatLabel(tournament?.matchFormat)}）／参加：${list.length}名`,
+        ""
+      ];
+      list.forEach((s, idx) => {
+        const wins = (s.wins || 0) + (s.byes || 0);
+        const losses = s.losses || 0;
+        const dlPart = s.doubleLosses > 0 ? `${s.doubleLosses}両敗` : "";
+        lines.push(`${idx + 1}位 ${s.name}（${wins}勝${losses}敗${dlPart}）`);
+      });
+      lines.push("", `ちょい卓 ${getBaseUrl()}`);
+      return lines.join("\n");
+    }
+
+    // フッター「データの扱い」モーダル表示
+    function showDataPolicyModal() {
+      showConfirm({
+        title: "データの扱い",
+        message: [
+          "・入力した名前と対戦結果は、大会の進行のためにサーバーへ保存され、同じ店舗URLを開いた人全員に表示されます。",
+          "・古い大会データは最終更新から24時間、当日の大会履歴は日付が変わるか終了から24時間を過ぎたあと、次に誰かがその店舗ページを開いたときに自動で削除されます（誰も開かない間は残ります）。",
+          "・利用状況の把握に Google アナリティクスを使用していますが、参加者名・店舗名・大会名は送信しません。"
+        ].join("\n\n"),
+        okText: "閉じる",
+        showCancel: false
+      });
     }
 
     // =========================================================================
@@ -1759,6 +1895,14 @@
           rounds: {}
         });
         // 次回新しい大会を作成するときに最新時刻・連番を再生成できるようリセット
+        const createdTcgId = state.draftTcgId;
+        saveTournamentTcgCache(state.shopId, tId, createdTcgId);
+        trackEvent("tournament_created", {
+          shopId: state.shopId,
+          tcgType: createdTcgId,
+          format,
+          playerCount: 0
+        });
         state.draftTitle = "";
         state.draftTitleCustomized = false;
         showToast("受付を開始しました！");
@@ -1845,7 +1989,7 @@
       if (!ok) return;
 
       const tRef = ref(db, `shops/${state.shopId}/tournament`);
-      await runTransaction(tRef, (currentData) => {
+      const txResult = await runTransaction(tRef, (currentData) => {
         if (!currentData || currentData.status !== "entry") {
           return; // すでに誰かが開始済みなら中断
         }
@@ -1877,6 +2021,17 @@
         };
         return currentData;
       });
+
+      if (txResult && txResult.committed) {
+        const started = (txResult.snapshot && txResult.snapshot.val()) || t;
+        const startedCount = Object.values(started.players || {}).filter((p) => !p.dropped).length;
+        trackEvent("tournament_started", {
+          shopId: state.shopId,
+          tcgType: getTournamentTcgCache(state.shopId, started.id),
+          format: started.format,
+          playerCount: startedCount
+        });
+      }
     }
 
     // 勝敗結果の記録・修正（BO1：再タップ解除対応）
@@ -2203,7 +2358,7 @@
     // 大会を終了して最終結果へ（同日履歴にもスナップショット保存）
     async function finishTournament(skipConfirm = false) {
       const t = state.tournament;
-      if (!t) return;
+      if (!t || t.status === "finished") return;
       if (!skipConfirm) {
         const ok = await showConfirm({
           title: "大会を終了しますか？",
@@ -2239,6 +2394,13 @@
         "tournament/timer/status": "stopped",
         "tournament/updatedAt": Date.now(),
         [`dailyHistory/${t.id}`]: historyEntry
+      });
+
+      trackEvent("tournament_finished", {
+        shopId: state.shopId,
+        tcgType: getTournamentTcgCache(state.shopId, t.id),
+        format: t.format,
+        playerCount: standings.length
       });
     }
 
@@ -3412,12 +3574,18 @@
         renderScr05Finished(app);
       }
 
-      // 最下部のバージョン表記を更新（SCR-03スマホ時は下部固定バーに隠れないよう余白を確保）
+      // 最下部のバージョン表記と「データの扱い」を更新（SCR-03スマホ時は下部固定バーに隠れないよう余白を確保）
       const footerEl = document.getElementById("app-version-footer");
       if (footerEl) {
         const hasMobileFixedBar = !!(state.shopId && state.tournament && state.tournament.status === "entry");
-        footerEl.textContent = `ちょい卓 ${APP_VERSION}`;
         footerEl.className = `w-full pt-1 ${hasMobileFixedBar ? "pb-24 lg:pb-4" : "pb-4"} text-center text-[11px] text-[#86868b] tabular-nums select-none`;
+        footerEl.innerHTML = `
+          <span>ちょい卓 ${escapeHtml(APP_VERSION)}</span>
+          <span class="mx-1.5 opacity-50">•</span>
+          <button id="open-data-policy-btn" type="button" class="underline underline-offset-2 text-[#6e6e73] active:opacity-70 py-1 px-1">データの扱い</button>
+        `;
+        const policyBtn = document.getElementById("open-data-policy-btn");
+        if (policyBtn) policyBtn.onclick = showDataPolicyModal;
       }
 
       bindHintToggleEvents(app);
@@ -3966,6 +4134,7 @@
                         参加する
                       </button>
                     </div>
+                    <p class="text-xs text-[#6e6e73]">本名ではなくニックネームでどうぞ</p>
                     ${
                       playerHistory.length > 0
                         ? `
@@ -5258,6 +5427,10 @@
           </div>
 
           <div class="pt-2 space-y-2.5">
+            <button id="finished-copy-result-btn" type="button"
+              class="t-outline-btn t-primary-btn w-full min-h-[48px] py-3 px-5 rounded-2xl text-sm font-semibold active:scale-[0.98] transition-all">
+              結果をコピー
+            </button>
             <button id="finished-new-tournament-btn" type="button"
               class="t-primary-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#0071e3] text-white text-[15px] font-semibold active:scale-[0.98] transition-all">
               新しい大会を作る（データをリセット）
@@ -5270,8 +5443,49 @@
         </main>
       `;
 
+      document.getElementById("finished-copy-result-btn").onclick = () => {
+        copyTextToClipboard(buildFinalResultCopyText(t, standings), "結果をコピーしました");
+      };
       document.getElementById("finished-new-tournament-btn").onclick = resetTournament;
       document.getElementById("finished-reopen-btn").onclick = reopenFromFinished;
+    }
+
+    // 通信切断バナーの表示・ヘッダーオフセット同期
+    function updateOfflineBannerOffset() {
+      const banner = document.getElementById("offline-banner");
+      const h = banner && !banner.classList.contains("hidden") ? banner.offsetHeight : 0;
+      document.documentElement.style.setProperty("--offline-banner-h", `${h}px`);
+    }
+
+    function setOfflineBannerVisible(visible) {
+      const banner = document.getElementById("offline-banner");
+      if (!banner) return;
+      banner.classList.toggle("hidden", !visible);
+      updateOfflineBannerOffset();
+      if (visible) {
+        requestAnimationFrame(updateOfflineBannerOffset);
+      }
+    }
+
+    // Firebase Realtime Database の .info/connected を監視（初回接続後に3秒以上切断で表示）
+    function initConnectionMonitor() {
+      const connectedRef = ref(db, ".info/connected");
+      onValue(connectedRef, (snap) => {
+        const isConnected = snap.val() === true;
+        if (isConnected) {
+          state.hasConnectedOnce = true;
+          if (state.offlineTimerId) {
+            clearTimeout(state.offlineTimerId);
+            state.offlineTimerId = null;
+          }
+          setOfflineBannerVisible(false);
+        } else if (state.hasConnectedOnce && !state.offlineTimerId) {
+          state.offlineTimerId = setTimeout(() => {
+            state.offlineTimerId = null;
+            setOfflineBannerVisible(true);
+          }, 3000);
+        }
+      });
     }
 
     // =========================================================================
@@ -5393,8 +5607,13 @@
       bootFromUrl();
     });
 
+    window.addEventListener("resize", () => {
+      updateOfflineBannerOffset();
+    });
+
     window.addEventListener("load", () => {
       state.clientId = generateId(8);
+      initConnectionMonitor();
       startTimerLoop();
       bootFromUrl();
     });
