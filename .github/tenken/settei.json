@@ -11,13 +11,7 @@
  "変換する関数": [
   "escapeHtml"
  ],
- "前からある外部の部品": {
-  "https://cdn.tailwindcss.com": "点検を入れる前から使っている。新しく足す部品は、版を固定して印をつける",
-  "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js": "点検を入れる前から使っている。新しく足す部品は、版を固定して印をつける",
-  "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js": "点検を入れる前から使っている。新しく足す部品は、版を固定して印をつける",
-  "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js": "点検を入れる前から使っている。新しく足す部品は、版を固定して印をつける",
-  "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js": "点検を入れる前から使っている。新しく足す部品は、版を固定して印をつける"
- },
+ "前からある外部の部品": {},
  "公開してよい鍵": {
   "cdfb21f5f82ec3afba2f8480358ee768f688bb75b520655c3d0e05204f46e2ef": "Firebaseのウェブ用の鍵。公開する前提のもので、守りはデータベースのルールで行う"
  },
