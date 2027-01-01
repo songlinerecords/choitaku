@@ -634,7 +634,7 @@
     // 2. アプリケーション状態管理・定数
     // =========================================================================
     // 【カスタマイズ: バージョン】公開反映の確認用に画面最下部へ小さく表示
-    const APP_VERSION = "v1.4.4";
+    const APP_VERSION = "v1.4.5";
 
     // 【カスタマイズ: 大会デフォルト設定】TCG種ごとの大会名プリセット
     const LAST_TCG_STORAGE_KEY = "choitaku_last_tcg";
@@ -720,6 +720,8 @@
     // =========================================================================
     // 3. ユーティリティ関数
     // =========================================================================
+    // 画面に出す値は、データベース・URL・端末の保存値のどれから来たものでも必ずこれを通す。
+    // 数字やIDのつもりの項目（tableNo・pid・卓IDなど）も、他の人が文字に書きかえられるため例外にしない。
     function escapeHtml(str) {
       if (str === null || str === undefined) return "";
       return String(str)
@@ -728,6 +730,21 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+    }
+
+    // 回戦番号を1〜999の整数にそろえる（保存データに文字などが入っていても画面へそのまま出さない）
+    function toRoundNo(value) {
+      const n = Math.floor(Number(value));
+      return Number.isFinite(n) && n >= 1 ? Math.min(n, 999) : 1;
+    }
+
+    // 店舗ID：Firebaseのキーに使える文字だけで64文字まで（?shop= の値をそのまま保存先やURLに使わない）
+    function isValidShopId(shopId) {
+      return typeof shopId === "string" && /^[^.#$\[\]\/\u0000-\u001f\u007f]{1,64}$/.test(shopId);
+    }
+
+    function buildShopUrl(shopId) {
+      return `${getBaseUrl()}?shop=${encodeURIComponent(shopId)}`;
     }
 
     function generateId(len = 8) {
@@ -1849,7 +1866,7 @@
         });
         saveInputHistory(HISTORY_KEY_SHOP, trimmed);
 
-        const newUrl = `${getBaseUrl()}?shop=${newShopId}`;
+        const newUrl = buildShopUrl(newShopId);
         state.generatedShopUrl = newUrl;
         render();
         showToast("店舗専用QRを発行しました！");
@@ -1858,7 +1875,7 @@
     }
 
     function navigateToShop(shopId) {
-      const url = `${getBaseUrl()}?shop=${shopId}`;
+      const url = buildShopUrl(shopId);
       window.history.pushState({}, "", url);
       bootFromUrl();
     }
@@ -2930,7 +2947,8 @@
             ${list
               .map((h) => {
                 const isOpen = !!state.expandedHistoryIds[h.id];
-                const top = (h.standings && h.standings[0]) || null;
+                const rows = (Array.isArray(h.standings) ? h.standings : Object.values(h.standings || {})).filter(Boolean);
+                const top = rows[0] || null;
                 return `
                 <div class="bg-white">
                   <button type="button" data-toggle-history="${escapeHtml(h.id)}"
@@ -2941,7 +2959,7 @@
                         <span class="text-xs text-[#86868b] shrink-0 tabular-nums">${formatTimeHM(h.finishedAt)}</span>
                       </div>
                       <div class="text-xs text-[#6e6e73] mt-0.5 truncate">
-                        ${formatLabel(h.format)} • ${(h.standings || []).length}名${top ? ` • 1位: ${escapeHtml(top.name)}` : ""}
+                        ${escapeHtml(formatLabel(h.format))} • ${rows.length}名${top ? ` • 1位: ${escapeHtml(top.name)}` : ""}
                       </div>
                     </div>
                     <span class="text-xs font-semibold text-[#0071e3] shrink-0">${isOpen ? "閉じる" : "結果を見る"}</span>
@@ -2951,17 +2969,17 @@
                       ? `
                       <div class="px-5 pb-4 pt-1 bg-[#f5f5f7]/60 border-t border-black/[0.05]">
                         <div class="divide-y divide-black/[0.06]">
-                          ${(h.standings || [])
+                          ${rows
                             .map(
                               (s) => `
                             <div class="py-2 flex items-center justify-between gap-2 text-xs">
                               <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-7 font-bold tabular-nums text-[#1d1d1f] shrink-0">${s.rank}位</span>
+                                <span class="w-7 font-bold tabular-nums text-[#1d1d1f] shrink-0">${escapeHtml(s.rank)}位</span>
                                 <span class="font-semibold text-[#1d1d1f] truncate">${escapeHtml(s.name)}</span>
                               </div>
                               <div class="flex items-center gap-2.5 shrink-0 tabular-nums text-[#6e6e73]">
-                                <span>${s.wins}勝${s.losses}敗${s.doubleLosses > 0 ? `${s.doubleLosses}両敗` : ""}</span>
-                                <span class="font-bold text-[#1d1d1f]">${s.points}pt</span>
+                                <span>${escapeHtml(s.wins)}勝${escapeHtml(s.losses)}敗${s.doubleLosses > 0 ? `${escapeHtml(s.doubleLosses)}両敗` : ""}</span>
+                                <span class="font-bold text-[#1d1d1f]">${escapeHtml(s.points)}pt</span>
                                 <span>${Number(s.omw || 0).toFixed(1)}%</span>
                               </div>
                             </div>`
@@ -3066,7 +3084,7 @@
     function renderAdminModalBody() {
       const body = document.getElementById("admin-modal-body");
       const t = state.tournament;
-      const currentShopUrl = state.shopId ? `${getBaseUrl()}?shop=${state.shopId}` : "";
+      const currentShopUrl = state.shopId ? buildShopUrl(state.shopId) : "";
       const prevAddInputVal = document.getElementById("admin-add-player-input")?.value || "";
       const prevRenameVal = document.getElementById("admin-rename-input")?.value;
 
@@ -3124,7 +3142,7 @@
                           <div class="flex gap-2">
                             <input id="admin-rename-input" type="text" maxlength="15" value="${escapeHtml(prevRenameVal !== undefined ? prevRenameVal : p.name)}"
                               class="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-white border border-black/[0.08] text-sm font-medium text-[#1d1d1f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]" />
-                            <button type="button" data-action="save-rename" data-pid="${pid}"
+                            <button type="button" data-action="save-rename" data-pid="${escapeHtml(pid)}"
                               class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0071e3] text-white text-xs font-semibold active:bg-[#005bb5] shrink-0">
                               保存
                             </button>
@@ -3144,11 +3162,11 @@
                           ${p.dropped ? `<span class="inline-block mt-0.5 text-xs font-medium text-[#ff3b30]">ドロップ済</span>` : ""}
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                          <button type="button" data-action="start-rename" data-pid="${pid}"
+                          <button type="button" data-action="start-rename" data-pid="${escapeHtml(pid)}"
                             class="t-choice-btn min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#1d1d1f] bg-[#f5f5f7] active:scale-[0.97] transition-all">
                             名前
                           </button>
-                          <button type="button" data-action="toggle-drop" data-pid="${pid}"
+                          <button type="button" data-action="toggle-drop" data-pid="${escapeHtml(pid)}"
                             class="min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] ${
                               p.dropped
                                 ? "text-[#0071e3] bg-[#0071e3]/10"
@@ -3156,7 +3174,7 @@
                             }">
                             ${p.dropped ? "復帰" : "ドロップ"}
                           </button>
-                          <button type="button" data-action="delete-player" data-pid="${pid}"
+                          <button type="button" data-action="delete-player" data-pid="${escapeHtml(pid)}"
                             class="min-h-[36px] px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] ${
                               hasPlayerAppearedInRounds(t, pid)
                                 ? "text-[#86868b] bg-[#f5f5f7]"
@@ -3307,7 +3325,7 @@
               t.durationMin > 0 && t.status === "playing"
                 ? `<button id="admin-reset-timer-btn" type="button"
                     class="w-full min-h-[48px] py-3 px-4 bg-white text-[#1d1d1f] text-sm font-medium active:bg-[#f5f5f7] text-left flex items-center justify-between transition">
-                    <span>タイマーを初期時間（${t.durationMin}分）に戻す</span>
+                    <span>タイマーを初期時間（${escapeHtml(t.durationMin)}分）に戻す</span>
                     <span class="text-xs font-semibold text-[#0071e3]">リセット</span>
                   </button>`
                 : ""
@@ -4093,13 +4111,13 @@
               </div>
             </div>
             <div class="flex items-center gap-2 text-xs text-[#6e6e73] font-medium flex-wrap">
-              <span>${formatLabel(t.format)}</span>
+              <span>${escapeHtml(formatLabel(t.format))}</span>
               <span class="opacity-40">•</span>
               <span>${matchFormatLabel(t.matchFormat)}</span>
               <span class="opacity-40">•</span>
               <span>${firstTurnModeLabel(t.firstTurnMode)}</span>
               <span class="opacity-40">•</span>
-              <span>${t.durationMin > 0 ? t.durationMin + "分" : "タイマーなし"}</span>
+              <span>${t.durationMin > 0 ? escapeHtml(t.durationMin) + "分" : "タイマーなし"}</span>
               ${
                 roundInfo
                   ? `<span class="opacity-40">•</span>
@@ -4209,7 +4227,7 @@
                           .map(([pid, p], idx) => {
                             const isMe = pid === state.myPlayerId;
                             return `
-                            <button type="button" data-switch-pid="${pid}"
+                            <button type="button" data-switch-pid="${escapeHtml(pid)}"
                               class="w-full min-h-[52px] px-5 lg:px-4 py-3 lg:rounded-2xl text-left flex items-center justify-between gap-3 transition ${
                                 isMe
                                   ? "bg-[#0071e3]/[0.06] lg:border lg:border-[#0071e3]"
@@ -4316,7 +4334,7 @@
     // -------------------------------------------------------------------------
     function renderScr04Playing(app) {
       const t = state.tournament;
-      const roundNo = t.currentRound || 1;
+      const roundNo = toRoundNo(t.currentRound);
       const isBo3 = (t.matchFormat || "bo1") === "bo3";
       const isCoinMode = (t.firstTurnMode || "janken") === "coin";
       const pcLayout = getCurrentPcLayout(); // "apple" | "google"
@@ -4333,12 +4351,12 @@
 
       const currentRoundObj = (t.rounds && t.rounds[roundNo]) || { matches: {} };
       const currentMatches = Object.entries(currentRoundObj.matches || {})
-        .map(([id, m]) => ({ id, ...m }))
+        .map(([id, m]) => ({ ...m, id }))
         .sort((a, b) => a.tableNo - b.tableNo);
 
       const viewingRoundObj = (t.rounds && t.rounds[viewingRoundNo]) || { matches: {} };
       const viewingMatches = Object.entries(viewingRoundObj.matches || {})
-        .map(([id, m]) => ({ id, ...m }))
+        .map(([id, m]) => ({ ...m, id }))
         .sort((a, b) => a.tableNo - b.tableNo);
 
       const players = t.players || {};
@@ -4707,7 +4725,7 @@
               <section class="apple-card rounded-3xl p-4 sm:p-5 space-y-3">
                 <div class="flex items-baseline justify-between gap-2">
                   <h2 class="text-base font-bold tracking-tight text-[#1d1d1f]">現在の順位表</h2>
-                  <span class="text-xs font-medium text-[#6e6e73]">${formatLabel(t.format)} • ${matchFormatLabel(t.matchFormat)}</span>
+                  <span class="text-xs font-medium text-[#6e6e73]">${escapeHtml(formatLabel(t.format))} • ${matchFormatLabel(t.matchFormat)}</span>
                 </div>
                 ${renderStandingsTable(standings)}
               </section>
@@ -4843,7 +4861,7 @@
                   : `<span class="text-[#6e6e73]">先攻・後攻は各自決定</span>`
               }
             </div>
-            <button type="button" data-round="${roundNo}" data-toggle-ready="${myMatch.id}"
+            <button type="button" data-round="${roundNo}" data-toggle-ready="${escapeHtml(myMatch.id)}"
               class="t-outline-btn min-h-[30px] px-3 py-1 rounded-full text-xs font-semibold active:scale-[0.97] transition-all shrink-0">
               変更
             </button>
@@ -4867,7 +4885,7 @@
               <span class="text-xs font-bold text-[#6e6e73]">STEP 1 / 先攻・後攻を決める</span>
               <span class="text-xs font-medium text-[#86868b]">準備前</span>
             </div>
-            <button type="button" data-round="${roundNo}" data-coin-toss="${myMatch.id}"
+            <button type="button" data-round="${roundNo}" data-coin-toss="${escapeHtml(myMatch.id)}"
               class="t-primary-btn w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-[#0071e3] text-white text-sm font-bold active:scale-[0.98] transition-all">
               コインを振る（表が出た方が先攻・後攻を選択）
             </button>
@@ -4886,11 +4904,11 @@
               ${isWinnerMe ? "あなたが先攻・後攻を選んでください" : `${escapeHtml(winnerName)} さんが先攻・後攻を選択中`}
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-coin-choice="first"
+              <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(myMatch.id)}" data-coin-choice="first"
                 class="t-primary-btn min-h-[46px] py-2.5 px-3 rounded-xl bg-[#0071e3] text-white text-sm font-bold active:scale-[0.98] transition-all">
                 ${isWinnerMe ? "先攻にする" : `${escapeHtml(winnerName)} 先攻`}
               </button>
-              <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-coin-choice="second"
+              <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(myMatch.id)}" data-coin-choice="second"
                 class="t-outline-btn t-primary-btn min-h-[46px] py-2.5 px-3 rounded-xl text-sm font-bold active:scale-[0.98] transition-all">
                 ${isWinnerMe ? "後攻にする" : `${escapeHtml(winnerName)} 後攻`}
               </button>
@@ -4906,7 +4924,7 @@
               <span class="t-ready-cta-btn px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0">STEP 3・必須</span>
               <span class="text-xs font-bold text-[#b25000] truncate">盤面準備ができたら押す</span>
             </div>
-            <button type="button" data-round="${roundNo}" data-coin-toss="${myMatch.id}"
+            <button type="button" data-round="${roundNo}" data-coin-toss="${escapeHtml(myMatch.id)}"
               class="text-xs font-semibold text-[#6e6e73] underline active:opacity-70 shrink-0">
               再トス
             </button>
@@ -4915,7 +4933,7 @@
             <div><span class="font-bold text-[#0071e3]">先攻</span>　${escapeHtml(firstPlayerName)}</div>
             <div><span class="font-bold text-[#6e6e73]">後攻</span>　${escapeHtml(secondPlayerName)}</div>
           </div>
-          <button type="button" data-round="${roundNo}" data-toggle-ready="${myMatch.id}"
+          <button type="button" data-round="${roundNo}" data-toggle-ready="${escapeHtml(myMatch.id)}"
             class="t-ready-cta-btn ready-cta-pulse t-primary-btn w-full min-h-[52px] py-3 px-4 rounded-xl text-[15px] font-bold active:scale-[0.98] transition-all">
             ✓ 準備完了を押す（全員揃うと開始）
           </button>
@@ -4989,7 +5007,7 @@
           <section class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/25 space-y-4">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="px-3 py-1 rounded-full bg-[#0071e3] text-white text-xs font-semibold tabular-nums">
-                第${myMatch.tableNo}番卓 • BO3
+                第${escapeHtml(myMatch.tableNo)}番卓 • BO3
               </span>
               <span class="text-xs font-semibold ${!showResultInputs ? "text-[#6e6e73]" : isDl ? "text-[#1d1d1f]" : myWins >= 2 ? "text-[#0071e3]" : oppWins >= 2 ? "text-[#ff3b30]" : "text-[#6e6e73]"}">
                 ${escapeHtml(statusLabel)}
@@ -5030,13 +5048,13 @@
               showResultInputs
                 ? `
                 <div class="grid grid-cols-2 gap-2.5">
-                  <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="${myPlusAction}"
+                  <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(myMatch.id)}" data-bo3-action="${myPlusAction}"
                     class="t-primary-btn min-h-[48px] py-3 px-3 rounded-2xl text-sm font-bold active:scale-[0.97] transition-all truncate ${
                       myWins >= 2 ? "bg-[#0071e3] text-white" : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
                     }">
                     ${escapeHtml(me.name)} 1勝 +
                   </button>
-                  <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="${oppPlusAction}"
+                  <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(myMatch.id)}" data-bo3-action="${oppPlusAction}"
                     class="t-primary-btn min-h-[48px] py-3 px-3 rounded-2xl text-sm font-bold active:scale-[0.97] transition-all truncate ${
                       oppWins >= 2 ? "bg-[#ff3b30] text-white" : "t-choice-btn bg-[#f5f5f7] text-[#1d1d1f]"
                     }">
@@ -5045,13 +5063,13 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                  <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="double_loss"
+                  <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(myMatch.id)}" data-bo3-action="double_loss"
                     class="t-primary-btn flex-1 min-h-[40px] py-2 px-3 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all ${
                       isDl ? "bg-[#1d1d1f] text-white" : "t-choice-btn bg-[#f5f5f7] text-[#6e6e73]"
                     }">
                     時間切れ・両敗
                   </button>
-                  <button type="button" data-round="${roundNo}" data-mid="${myMatch.id}" data-bo3-action="reset"
+                  <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(myMatch.id)}" data-bo3-action="reset"
                     class="t-outline-btn t-primary-btn min-h-[40px] py-2 px-3.5 rounded-xl text-xs font-semibold active:scale-[0.97] transition-all">
                     スコア戻す
                   </button>
@@ -5072,7 +5090,7 @@
         <section class="apple-card rounded-3xl p-5 ring-1 ring-[#0071e3]/25 space-y-4">
           <div class="flex items-center justify-between gap-2">
             <span class="px-3 py-1 rounded-full bg-[#0071e3] text-white text-xs font-semibold tabular-nums">
-              第${myMatch.tableNo}番卓
+              第${escapeHtml(myMatch.tableNo)}番卓
             </span>
             ${
               !showResultInputs
@@ -5111,7 +5129,7 @@
               <div class="space-y-2 pt-0.5">
                 <div class="text-xs font-semibold text-[#6e6e73] text-center">勝った方をタップして結果を記録</div>
                 <div class="grid grid-cols-[1fr_auto_1fr] gap-2">
-                  <button type="button" data-mid="${myMatch.id}" data-my-result="${winResult}"
+                  <button type="button" data-mid="${escapeHtml(myMatch.id)}" data-my-result="${winResult}"
                     class="t-primary-btn min-h-[52px] py-2 px-2.5 rounded-2xl active:scale-[0.97] transition-all flex flex-col items-center justify-center min-w-0 ${
                       cur === winResult
                         ? "bg-[#0071e3] text-white shadow-xs"
@@ -5120,7 +5138,7 @@
                     <span class="text-sm font-bold truncate w-full text-center leading-tight">${escapeHtml(me.name)}</span>
                     <span class="text-[11px] font-semibold leading-tight mt-0.5 ${cur === winResult ? "opacity-95" : "opacity-75"}">勝ち</span>
                   </button>
-                  <button type="button" data-mid="${myMatch.id}" data-my-result="double_loss"
+                  <button type="button" data-mid="${escapeHtml(myMatch.id)}" data-my-result="double_loss"
                     class="t-primary-btn min-h-[52px] py-2 px-3.5 rounded-2xl text-sm font-bold whitespace-nowrap active:scale-[0.97] transition-all ${
                       cur === "double_loss"
                         ? "bg-[#1d1d1f] text-white shadow-xs"
@@ -5128,7 +5146,7 @@
                     }">
                     両敗
                   </button>
-                  <button type="button" data-mid="${myMatch.id}" data-my-result="${loseResult}"
+                  <button type="button" data-mid="${escapeHtml(myMatch.id)}" data-my-result="${loseResult}"
                     class="t-primary-btn min-h-[52px] py-2 px-2.5 rounded-2xl active:scale-[0.97] transition-all flex flex-col items-center justify-center min-w-0 ${
                       cur === loseResult
                         ? "bg-[#ff3b30] text-white shadow-xs"
@@ -5153,8 +5171,8 @@
         return `
           <div class="p-3.5 rounded-2xl bg-[#f5f5f7] flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="text-xs font-semibold text-[#6e6e73] shrink-0 tabular-nums">${m.tableNo}番卓</span>
-              <button type="button" data-switch-pid="${m.p1}" class="text-sm font-semibold text-[#1d1d1f] truncate">
+              <span class="text-xs font-semibold text-[#6e6e73] shrink-0 tabular-nums">${escapeHtml(m.tableNo)}番卓</span>
+              <button type="button" data-switch-pid="${escapeHtml(m.p1)}" class="text-sm font-semibold text-[#1d1d1f] truncate">
                 ${escapeHtml(p1Name)}
               </button>
             </div>
@@ -5191,19 +5209,19 @@
               isSpinning
                 ? ""
                 : !coin || !coin.winnerId
-                ? `<button type="button" data-round="${roundNo}" data-coin-toss="${m.id}"
+                ? `<button type="button" data-round="${roundNo}" data-coin-toss="${escapeHtml(m.id)}"
                     class="t-choice-btn px-2.5 py-1 rounded-full bg-white text-xs font-semibold text-[#0071e3]">コイン</button>`
                 : !coin.firstPlayerId
-                ? `<button type="button" data-round="${roundNo}" data-mid="${m.id}" data-coin-choice="first"
+                ? `<button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-coin-choice="first"
                     class="t-choice-btn px-2 py-1 rounded-full bg-white text-[11px] font-semibold text-[#0071e3]">先攻</button>
-                   <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-coin-choice="second"
+                   <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-coin-choice="second"
                     class="t-choice-btn px-2 py-1 rounded-full bg-white text-[11px] font-semibold text-[#6e6e73]">後攻</button>`
                 : ""
             }
             ${
               isSpinning
                 ? ""
-                : `<button type="button" data-round="${roundNo}" data-toggle-ready="${m.id}"
+                : `<button type="button" data-round="${roundNo}" data-toggle-ready="${escapeHtml(m.id)}"
                     class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition ${
                       m.ready
                         ? "bg-[#0071e3] text-white"
@@ -5226,7 +5244,7 @@
           isMyTable ? "bg-[#0071e3]/[0.05] ring-1 ring-[#0071e3]/20" : "bg-[#f5f5f7]"
         } space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-[#6e6e73] tabular-nums">${m.tableNo}番卓</span>
+            <span class="text-xs font-semibold text-[#6e6e73] tabular-nums">${escapeHtml(m.tableNo)}番卓</span>
             <div class="flex items-center gap-1.5">
               <span class="text-xs font-semibold tabular-nums ${
                 m.result ? "text-[#248a3d]" : "text-[#b25000]"
@@ -5235,7 +5253,7 @@
               </span>
               ${
                 hasBo3Score
-                  ? `<button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="reset"
+                  ? `<button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-bo3-action="reset"
                       class="t-choice-btn px-2 py-0.5 rounded-full bg-white text-[11px] font-semibold text-[#6e6e73] active:scale-[0.97] transition">
                       戻す
                     </button>`
@@ -5245,14 +5263,14 @@
           </div>
 
           <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <button type="button" data-switch-pid="${m.p1}"
+            <button type="button" data-switch-pid="${escapeHtml(m.p1)}"
               class="text-left text-[15px] font-semibold truncate ${
                 m.result === "p1" ? "text-[#0071e3]" : "text-[#1d1d1f]"
               }">
               ${m.result === "p1" ? "● " : ""}${escapeHtml(p1Name)}
             </button>
             <span class="text-xs font-medium text-[#86868b] tabular-nums">${isBo3 ? `${p1Wins} - ${p2Wins}` : "vs"}</span>
-            <button type="button" data-switch-pid="${m.p2}"
+            <button type="button" data-switch-pid="${escapeHtml(m.p2)}"
               class="text-right text-[15px] font-semibold truncate ${
                 m.result === "p2" ? "text-[#0071e3]" : "text-[#1d1d1f]"
               }">
@@ -5266,20 +5284,20 @@
             isBo3
               ? `
               <div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 pt-0.5">
-                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="p1_plus"
+                <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-bo3-action="p1_plus"
                   class="t-primary-btn min-h-[44px] py-1.5 px-2 rounded-xl active:scale-[0.97] transition-all flex flex-col items-center justify-center min-w-0 ${
                     m.result === "p1" ? "bg-[#0071e3] text-white" : "t-choice-btn bg-white text-[#1d1d1f]"
                   }">
                   <span class="text-xs font-bold truncate w-full text-center leading-tight">${escapeHtml(p1Name)}</span>
                   <span class="text-[11px] font-semibold leading-tight mt-0.5 ${m.result === "p1" ? "opacity-95" : "opacity-75"}">+1勝</span>
                 </button>
-                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="double_loss"
+                <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-bo3-action="double_loss"
                   class="t-primary-btn min-h-[44px] py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap active:scale-[0.97] transition-all ${
                     m.result === "double_loss" ? "bg-[#1d1d1f] text-white" : "t-choice-btn bg-white text-[#1d1d1f]"
                   }">
                   両敗
                 </button>
-                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-bo3-action="p2_plus"
+                <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-bo3-action="p2_plus"
                   class="t-primary-btn min-h-[44px] py-1.5 px-2 rounded-xl active:scale-[0.97] transition-all flex flex-col items-center justify-center min-w-0 ${
                     m.result === "p2" ? "bg-[#0071e3] text-white" : "t-choice-btn bg-white text-[#1d1d1f]"
                   }">
@@ -5290,7 +5308,7 @@
             `
               : `
               <div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 pt-0.5">
-                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p1"
+                <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-match-result="p1"
                   class="t-primary-btn min-h-[44px] py-1.5 px-2 rounded-xl active:scale-[0.97] transition-all flex flex-col items-center justify-center min-w-0 ${
                     m.result === "p1"
                       ? "bg-[#0071e3] text-white"
@@ -5299,7 +5317,7 @@
                   <span class="text-xs font-bold truncate w-full text-center leading-tight">${escapeHtml(p1Name)}</span>
                   <span class="text-[11px] font-semibold leading-tight mt-0.5 ${m.result === "p1" ? "opacity-95" : "opacity-75"}">勝ち</span>
                 </button>
-                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="double_loss"
+                <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-match-result="double_loss"
                   class="t-primary-btn min-h-[44px] py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap active:scale-[0.97] transition-all ${
                     m.result === "double_loss"
                       ? "bg-[#1d1d1f] text-white"
@@ -5307,7 +5325,7 @@
                   }">
                   両敗
                 </button>
-                <button type="button" data-round="${roundNo}" data-mid="${m.id}" data-match-result="p2"
+                <button type="button" data-round="${roundNo}" data-mid="${escapeHtml(m.id)}" data-match-result="p2"
                   class="t-primary-btn min-h-[44px] py-1.5 px-2 rounded-xl active:scale-[0.97] transition-all flex flex-col items-center justify-center min-w-0 ${
                     m.result === "p2"
                       ? "bg-[#0071e3] text-white"
@@ -5381,7 +5399,7 @@
             最終結果
           </span>
           <h1 class="text-2xl font-bold tracking-tight text-[#1d1d1f]">${escapeHtml(t.title)}</h1>
-          <p class="text-xs text-[#6e6e73] mt-1 font-medium">${escapeHtml(state.shopName || "")} • ${formatLabel(t.format)} • ${matchFormatLabel(t.matchFormat)}</p>
+          <p class="text-xs text-[#6e6e73] mt-1 font-medium">${escapeHtml(state.shopName || "")} • ${escapeHtml(formatLabel(t.format))} • ${matchFormatLabel(t.matchFormat)}</p>
         </header>
 
         <main class="w-full max-w-xl lg:max-w-2xl mx-auto px-4 pb-10 space-y-5 flex-1">
@@ -5499,8 +5517,12 @@
 
       const params = new URLSearchParams(window.location.search);
       const shopParam = params.get("shop");
+      const isShopParamValid = isValidShopId(shopParam);
+      if (shopParam && !isShopParamValid) {
+        showToast("URLの店舗IDが正しくありません");
+      }
 
-      if (!shopParam) {
+      if (!isShopParamValid) {
         state.shopId = null;
         state.shopName = null;
         state.tournament = null;

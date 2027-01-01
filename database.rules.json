@@ -6,17 +6,207 @@
       "$shopId": {
         ".read": true,
         ".write": true,
+        ".validate": "$shopId.length <= 64 && newData.hasChildren()",
         "shopName": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
         },
         "tournament": {
+          ".validate": "newData.hasChildren(['id', 'title', 'format', 'status'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+          },
+          "format": {
+            ".validate": "newData.isString() && newData.val().matches(/^(swiss|round_robin|tournament)$/)"
+          },
+          "matchFormat": {
+            ".validate": "newData.isString() && newData.val().matches(/^(bo1|bo3)$/)"
+          },
+          "firstTurnMode": {
+            ".validate": "newData.isString() && newData.val().matches(/^(janken|coin)$/)"
+          },
+          "durationMin": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && newData.val() % 1 == 0"
+          },
+          "status": {
+            ".validate": "newData.isString() && newData.val().matches(/^(entry|playing|finished)$/)"
+          },
+          "currentRound": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && newData.val() % 1 == 0"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4102444800000 && newData.val() % 1 == 0"
+          },
+          "timer": {
+            ".validate": "newData.hasChildren(['status'])",
+            "status": {
+              ".validate": "newData.isString() && newData.val().matches(/^(stopped|paused|running)$/)"
+            },
+            "startTime": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4102444800000 && newData.val() % 1 == 0"
+            },
+            "endTime": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4102444800000 && newData.val() % 1 == 0"
+            },
+            "remainingMs": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400000"
+            },
+            "audioHostId": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+            },
+            "sessionId": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
           "players": {
+            ".validate": "newData.hasChildren()",
             "$playerId": {
+              ".validate": "$playerId.matches(/^[A-Za-z0-9]{1,32}$/) && newData.hasChildren(['name'])",
               "name": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 15"
+              },
+              "dropped": {
+                ".validate": "newData.isBoolean()"
+              },
+              "hasBye": {
+                ".validate": "newData.isBoolean()"
+              },
+              "joinedAt": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4102444800000 && newData.val() % 1 == 0"
+              },
+              "$other": {
+                ".validate": false
               }
             }
+          },
+          "rounds": {
+            ".validate": "newData.hasChildren()",
+            "$roundNo": {
+              ".validate": "$roundNo.matches(/^[1-9][0-9]{0,2}$/) && newData.hasChildren(['matches'])",
+              "matches": {
+                ".validate": "newData.hasChildren()",
+                "$matchId": {
+                  ".validate": "$matchId.matches(/^m_[0-9]{1,3}$/) && newData.hasChildren(['tableNo', 'p1', 'p2'])",
+                  "tableNo": {
+                    ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999 && newData.val() % 1 == 0"
+                  },
+                  "p1": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+                  },
+                  "p2": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+                  },
+                  "p1Wins": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2 && newData.val() % 1 == 0"
+                  },
+                  "p2Wins": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2 && newData.val() % 1 == 0"
+                  },
+                  "coin": {
+                    ".validate": "newData.hasChildren(['winnerId'])",
+                    "winnerId": {
+                      ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+                    },
+                    "choice": {
+                      ".validate": "newData.isString() && newData.val().matches(/^(first|second)$/)"
+                    },
+                    "firstPlayerId": {
+                      ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,32}$/)"
+                    },
+                    "tossedAt": {
+                      ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4102444800000 && newData.val() % 1 == 0"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "ready": {
+                    ".validate": "newData.isBoolean()"
+                  },
+                  "result": {
+                    ".validate": "newData.isString() && newData.val().matches(/^(p1|p2|double_loss|bye)$/)"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
           }
+        },
+        "dailyHistory": {
+          ".validate": "newData.hasChildren()",
+          "$historyId": {
+            ".validate": "$historyId.matches(/^[A-Za-z0-9]{1,32}$/) && newData.hasChildren(['id', 'title', 'dateKey', 'finishedAt'])",
+            "id": {
+              ".validate": "newData.val() == $historyId"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "format": {
+              ".validate": "newData.isString() && newData.val().matches(/^(swiss|round_robin|tournament)$/)"
+            },
+            "dateKey": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+            },
+            "finishedAt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4102444800000 && newData.val() % 1 == 0"
+            },
+            "totalRounds": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999 && newData.val() % 1 == 0"
+            },
+            "standings": {
+              ".validate": "newData.hasChildren()",
+              "$index": {
+                ".validate": "$index.matches(/^[0-9]{1,3}$/) && newData.hasChildren(['rank', 'name'])",
+                "rank": {
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000 && newData.val() % 1 == 0"
+                },
+                "name": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 15"
+                },
+                "points": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3000 && newData.val() % 1 == 0"
+                },
+                "wins": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && newData.val() % 1 == 0"
+                },
+                "losses": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && newData.val() % 1 == 0"
+                },
+                "doubleLosses": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && newData.val() % 1 == 0"
+                },
+                "omw": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+                },
+                "dropped": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }
